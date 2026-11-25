@@ -21,7 +21,10 @@ modulesKIT/
 
 Two shared building blocks make this work, and you shouldn't need to modify either of them:
 
-- **`modules/helpers/generic_api_views.GenericViews`** — base class for your `api_views.py`. Gives you `self.add_route(...)` to register a route *and* have it automatically advertised at `/api/<name>/url-list` (and `self.tokens`, populated from `AppConfig.tokens` if your module ever needs a shared secret). `add_route` also rejects a name/alias your own `__init__` already registered earlier, at registration time — so a copy-pasted route declaration fails loudly right where the mistake was made, not later as a silently-skipped collision when LuraminaKIT builds its command table.
+- **`modules/helpers/generic_api_views.GenericViews`** — base class for your `api_views.py`. Gives you `self.add_route(...)` to register a route *and* have it automatically advertised at `/api/<name>/url-list`, plus `self.data_dir` (your module's data folder, `data/<name>/`), `self.module_data` (the `data` settings of your `config.json` entry) and `self.tokens` (from `AppConfig.tokens`, if your module ever needs a shared secret). `add_route` checks every command name and alias when it's called, so a mistake stops the module at startup (`ValueError`) right where it was made, instead of surfacing later in LuraminaKIT as a skipped collision or a command nobody can call. Names and aliases must be:
+  - **lowercase** — LuraminaKIT lowercases what users type, so `Echo` could never be called;
+  - **unique** within the module — including an alias repeating its own route's name;
+  - if **dotted**, prefixed with `<module>.` (e.g. `tb1.kino.odin` in `tb1`) — see step 10.
 - **`modules/helpers/generic_app.generic_launcher`** — your entire `main_<name>.py` is one call to this. Handles config-loading/logging bootstrap, builds the FastAPI app, and runs it with uvicorn, including routing a uvicorn startup failure (e.g. the port already being in use) through the same crash-logging path as any other error.
 
 Both come from `contractsKIT`'s `StandardResponse`/`RouteDescriptor`/`ParamDescriptor` — the shared contract LuraminaKIT parses. See [`contractsKIT/HOWTO.md`](../contractsKIT/HOWTO.md) if you need to extend that contract itself (you usually won't).
@@ -47,18 +50,28 @@ Keep business logic out of `api_views.py` so it's testable without spinning up F
 # src/modulesKIT/modules/echo/api_views.py
 import logging
 
-from contractsKIT import StandardResponse, ParamDescriptor
+from typing import TYPE_CHECKING
+
+from contractsKIT import ParamDescriptor, StandardResponse
 from modulesKIT.modules.helpers import generic_api_views
 
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
+if TYPE_CHECKING:
+    from modulesKIT.modules.helpers.generic_config import AppConfig
+
+logger = logging.getLogger(__name__)  # never set its level: the launcher does
 
 
 class EchoView(generic_api_views.GenericViews):
     """Exposes the `/echo` route."""
 
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(self, module_name: str, modules_config: "AppConfig") -> None:
+        """Register the `/echo` route.
+
+        Args:
+            module_name: Name of this module in `modules_config`.
+            modules_config: Loaded application configuration.
+        """
+        super().__init__(module_name, modules_config)
 
         self.add_route(
             "/echo",
@@ -81,9 +94,11 @@ class EchoView(generic_api_views.GenericViews):
         return StandardResponse[str].ok(text.upper())
 ```
 
-**The one detail that's easy to miss**: `text: str` in the endpoint signature is what makes FastAPI actually treat it as a query parameter — `add_route`'s `params=[...]` list is a *separate* declaration used only to advertise it in the manifest. They have to agree, and their **order matters**: LuraminaKIT matches the words a user types after a command to `query_params` positionally (first word → first param, etc.), not by name. If your route takes more than one parameter, list them in `params=` in the same order your endpoint expects them.
+**The one detail that's easy to miss**: `text: str` in the endpoint signature is what makes FastAPI actually treat it as a query parameter — `add_route`'s `params=[...]` list is a *separate* declaration used only to advertise it in the manifest. They have to agree, and their **order matters**: LuraminaKIT matches the words a user types after a command to `query_params` positionally (first word → first param, etc.), not by name. If your route takes more than one parameter, list them in `params=` in the same order your endpoint expects them. The **last** parameter absorbs every remaining word (`!echo_text hello world` sends `text=hello world`), so put a free-text parameter last.
 
-If your module needs config or data files, look at `anyquotes/api_views.py`'s `QuotesView.__init__` — it takes an optional `modules_config: 'AppConfig | None'` (under `TYPE_CHECKING` since it's only used as a type hint) and passes it to its logic class.
+`add_route(path, endpoint, methods, *, ...)`: everything after `methods` is keyword-only — `description`, `response_model`, `params`, `aliases`, `name`, `attachment_paths`, and `timeout` (seconds LuraminaKIT waits for this route, default 5, at most 120; raise it only for a route that's slow by nature, like `llm.chat`).
+
+If your module needs config or data files, look at `anyquotes/api_views.py`'s `QuotesView.__init__`: after `super().__init__(...)`, it hands its logic class only what that class uses — `AnyQuotes(self.data_dir, self.module_data.get("template", ...))`. `llm` goes one step further and validates its settings with a pydantic model (`LlmSettings.model_validate(self.module_data)`), so a bad value stops the module at startup with a clear error instead of being silently replaced by a default.
 
 ### 4. Write the launcher script
 
@@ -91,29 +106,27 @@ If your module needs config or data files, look at `anyquotes/api_views.py`'s `Q
 
 ```python
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
+"""Launcher of the echo module.
+
 @author: <you>
 """
 
-from modulesKIT.modules.helpers.generic_app import generic_launcher
 from modulesKIT.modules.echo import api_views
+from modulesKIT.modules.helpers.generic_app import generic_launcher
 
 if __name__ == "__main__":
     generic_launcher(__file__, api_views.EchoView)
-
-# fastapi dev main_echo.py
 ```
 
-That's it -- no `create_app`/`main` boilerplate to copy or keep in sync. `generic_launcher` calls your view class as `EchoView(module_name=app_name, modules_config=config)`; if your view's `__init__` doesn't need `modules_config` (like `EchoView` here, since `echo` has no config-driven behavior), that's fine, it just goes unused -- only `AppConfig | None = None`-typed, unused-if-absent parameters like this are expected on every view's `__init__` for exactly this reason.
+That's it -- no `create_app`/`main` boilerplate to copy or keep in sync. The module's name comes from the file name (`main_echo.py` -> `echo`), so it must match your `config.json` key. `generic_launcher` calls your view class as `EchoView(module_name="echo", modules_config=config)`, which is why every view's `__init__` takes exactly those two arguments and passes them on to `super().__init__`. It also sets up logging (`logs/main_echo.log`), reads `-c/--configuration`, and serves the app with uvicorn on the configured port.
 
 ### 5. Register it in `config.json`
 
-Add an entry under `modules`, picking a free port:
+Add an entry under `modules`, picking a free port (8001-8003 are taken by `anyquotes`, `tb1` and `llm`):
 
 ```json
 "echo": {
-    "port": 8002,
+    "port": 8004,
     "description": "Echoes back text, uppercased"
 }
 ```
@@ -126,8 +139,8 @@ By default the repo-root [`run.py`](../run.py) launcher starts every module it f
 
 ```bash
 python main_echo.py
-curl "http://127.0.0.1:8002/api/echo/url-list"
-curl "http://127.0.0.1:8002/api/echo/echo?text=hello"
+curl "http://127.0.0.1:8004/api/echo/url-list"
+curl "http://127.0.0.1:8004/api/echo/echo?text=hello"
 ```
 
 The first call should show your route in the manifest with `"query_params": [{"name": "text", "required": true, ...}]`; the second should return `{"status": "SUCCESS", "data": "HELLO", "error": ""}`.
@@ -139,12 +152,12 @@ Add a matching entry to `LuraminaKIT/config.json`'s `modules` list:
 ```json
 {
     "name": "echo",
-    "port": 8002,
+    "port": 8004,
     "prefix": "/api/echo"
 }
 ```
 
-Restart (or just start) LuraminaKIT — it discovers routes at startup via `get_modules()`, no code changes needed. The Discord command will be `!echo_text hello` — the command name LuraminaKIT dispatches on is the **route's Python function name** (`echo_text`), not the module name or the route path. That's a quirk worth knowing about, not a bug: `RouteDescriptor.name` defaults to `endpoint.__name__`.
+Restart (or just start) LuraminaKIT — it discovers routes at startup via `get_modules()`, no code changes needed. LuraminaKIT reads `config.json` only at startup, so a new entry there needs a restart; a module already listed that changed its routes is picked up by `/reload`. The Discord command will be `!echo_text hello` — the command name LuraminaKIT dispatches on is the **route's Python function name** (`echo_text`), not the module name or the route path. That's a quirk worth knowing about, not a bug: `RouteDescriptor.name` defaults to `endpoint.__name__`.
 
 ### 8. (Optional) heavy or optional third-party dependencies
 
@@ -182,7 +195,8 @@ touching Python (or written by someone who isn't), add
 with no file just gets no hints, nothing breaks), and `add_route` merges a
 matching entry over `description=`/each `ParamDescriptor`'s `hint` when both
 exist -- JSON wins, the code's own `description=`/`params=` stay as the
-fallback for anything the file doesn't cover. If your commands are dotted
+fallback for anything the file doesn't cover. A hint for a parameter the route
+doesn't declare is logged as a warning (usually a typo in the file). If your commands are dotted
 into categories (see the next step), a key that matches a category prefix
 instead of an exact command name (e.g. `"tb1.special"`) explains that whole
 grouping on its collapsed `/help` line instead of one specific command's. See
@@ -203,9 +217,9 @@ If you go this route, pass `name=` (and optionally `aliases=`) explicitly to
 legal in a Python function name, so `async def tb1.kino.bahamut(self): ...` can't
 exist; register it as `self.add_route(..., name='tb1.kino.bahamut', aliases=['tb1.k.baha'])`
 on a normally-named method or handler instead. **The first segment before the dot
-must be your own module's name** (`add_route` raises `ValueError` at registration
-time if it isn't) — that's what stops one module's commands from ever showing up
-filed under another's in the tree. See `modulesKIT/modules/tb1/api_views.py` for a
+must be your own module's name** (`add_route` raises `ValueError` at registration,
+so the module stops at startup, if it isn't) — that's what stops one module's commands from ever showing up
+filed under another's in the tree. See `modulesKIT/src/modulesKIT/modules/tb1/api_views.py` for a
 real example, including its generic per-entry route-registration loop for the
 dozens of data-driven commands that don't warrant their own method each.
 
@@ -217,8 +231,9 @@ This codebase follows a few conventions consistently — match them:
 - No `typing.Any` — use a real type, or `object` if the value is genuinely unnarrowed at that point.
 - `if TYPE_CHECKING: from ... import X` + a quoted `'X'` annotation for any import used *only* in a type hint (never instantiated/called in that file).
 - Google-style docstrings (`Args:`, `Returns:`, `Raises:`) on public classes/functions.
-- Logging via `logger.info("...%s...", value)` / lazy `%s`/`%r` placeholders — never f-strings inside a `logger.*()` call.
-- Return `StandardResponse[T].ok(...)` / `StandardResponse[T].fail(...)` from every route, never a hand-rolled dict -- explicitly parameterized (e.g. `StandardResponse[str].ok(...)`), not the bare `StandardResponse.ok(...)` form. The bare form still runs fine, but accessing a `@classmethod` through an unparameterized `Generic[T]` class is a known basedpyright inference gap that collapses `T` to `Unknown` and cascades into dozens of spurious warnings at every call site.
+- Logging via `logger.info("...%s...", value)` / lazy `%s`/`%r` placeholders — never f-strings inside a `logger.*()` call. Create the logger with `logging.getLogger(__name__)` and never set its level: the launcher sets it once (`LOG_LEVEL`).
+- Domain classes take only what they use (`AnyQuotes(data_dir, template)`, `PactRoller(data_dir)`), as required arguments — no "optional, then raise if `None`" parameters.
+- Return `StandardResponse[T].ok(...)` / `StandardResponse[T].fail(...)` from every route, never a hand-rolled dict -- explicitly parameterized (e.g. `StandardResponse[str].ok(...)`), not the bare `StandardResponse.ok(...)` form. The bare form still runs fine, but accessing a `@classmethod` through an unparameterized generic class is a known basedpyright inference gap that collapses `T` to `Unknown` and cascades into dozens of spurious warnings at every call site.
 
 ## Committing your module
 
@@ -228,4 +243,4 @@ This repo uses [Conventional Commits](https://www.conventionalcommits.org/). For
 feat(modulesKIT): add echo module
 ```
 
-See the root [`HOWTO.md`](../HOWTO.md) for the full contribution workflow and commit conventions.
+See the root [`HOWTO.md`](../HOWTO.md) for the full contribution workflow, the checks to run before committing (ruff, basedpyright, pytest — module tests go in `tests/moduleskit/`), and commit conventions.

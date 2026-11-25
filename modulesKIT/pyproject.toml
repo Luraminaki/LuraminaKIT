@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "modulesKIT"
-version = "0.0.1"
+version = "0.1.0"
 description = "Generic FastAPI modules for a Discord bot, one small service per module"
 requires-python = ">=3.12"
 dependencies = [

@@ -77,3 +77,11 @@ def test_two_filters_still_combine(tb1: TestClient) -> None:
 
     assert listing["status"] == "SUCCESS"
     assert bogus["status"] != "SUCCESS"
+
+
+def test_event_card_embeds_the_banner_not_the_wiki_preview(tb1: TestClient) -> None:
+    """The banner link embeds (the picture shows); the wiki link's preview is suppressed."""
+    card = tb1.get("/api/tb1/events/tb1.special.vengefulheart").json()["data"]
+
+    assert "- [Banner](https://" in card
+    assert "- [Wiki Content](<https://" in card

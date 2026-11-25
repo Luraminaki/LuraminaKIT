@@ -18,26 +18,34 @@ listening at its configured `base_url`.
   unless you flip that flag; it still runs fine started directly
   (`python main_llm.py`) once a completion server is actually up. See
   `run.py`'s own docs for the `auto_start` mechanism generally.
-- **Config** (`modulesKIT/config.json`, under `modules.llm.data` — all
-  free-form strings, parsed by `llm_client.LlmClient`):
-  - `base_url` — where the completion server's OpenAI-compatible API lives
-    (default `http://127.0.0.1:8080`, `llama-server`'s own default).
-  - `model` — sent in the request body; largely cosmetic for a server that's
-    only ever serving one model at a time (as `llama-server` is), but some
-    backends use it for routing.
-  - `system_prompt`, `max_tokens`, `temperature` — the usual chat-completion knobs.
-  - `timeout` — seconds LuraminaKIT waits for a reply before giving up
-    (default `60`; capped at 120 by `contractsKIT.RouteDescriptor.timeout` —
-    see that field's docstring for why this is per-route, not a single global
-    value). Generation is inherently slower than every other route in this
-    repo, especially on weaker hardware — raise this in `config.json` if 60s
-    isn't enough for your setup, rather than in code.
+- **Config** (`modulesKIT/config.json`, under `modules.llm.data`): validated at
+  startup by `llm_client.LlmSettings`. `config.json`'s `data` values are strings,
+  so numbers are written as strings (`"512"`) and converted; a value of the wrong
+  type or out of range stops the module at startup with the reason in
+  `logs/main_llm.log`, instead of being silently replaced by a default.
+
+  | Key | Type | Default | Allowed | Meaning |
+  |---|---|---|---|---|
+  | `base_url` | string | `http://127.0.0.1:8080` | | Where the completion server's OpenAI-compatible API lives (`llama-server`'s own default). |
+  | `model` | string | `local-model` | | Sent in the request body; largely cosmetic for a server that only ever serves one model at a time (as `llama-server` is), but some backends use it for routing. |
+  | `system_prompt` | string | `You are a helpful assistant.` | | System message sent before every prompt. |
+  | `max_tokens` | integer | `512` | > 0 | Maximum length of a reply, in tokens. |
+  | `temperature` | number | `0.7` | 0 to 2 | Sampling temperature. |
+  | `timeout` | number (seconds) | `60` | > 0 and <= 115 | How long the module waits for the completion server's reply. |
+
+  About `timeout`: generation is inherently slower than every other route in
+  this repo, especially on weaker hardware — raise it in `config.json` if 60 s
+  isn't enough for your setup, rather than in code. The `/chat` route advertises
+  `timeout + 5` seconds to LuraminaKIT (see `contractsKIT.RouteDescriptor.timeout`,
+  per route, at most 120 s — hence the 115 s ceiling), so when the server is too
+  slow the module's own "no reply within N s" message reaches the user, rather
+  than the bot giving up at the same moment.
 
 ## Routes / Discord commands
 
 | Discord command | Route | Params |
 |---|---|---|
-| `llm.chat` | `GET /api/llm/chat` | `prompt` (free text, required) |
+| `!llm.chat` | `GET /api/llm/chat` | `prompt` (free text, required) |
 
 `prompt` is genuinely free text — everything typed after the command name is
 sent as one message, not just the first word (`command_dispatch._match_params`
@@ -54,9 +62,13 @@ python main_llm.py
 curl "http://127.0.0.1:8003/api/llm/chat?prompt=hello"
 ```
 
-If the completion server isn't reachable, the route fails with a clear
-`StandardResponse.fail(...)` message telling you so (not a raw connection
-error) — see `api_views.LlmView.chat`'s handling of `aiohttp.ClientConnectorError`.
+Failures come back as readable `StandardResponse.fail(...)` messages, not raw
+exceptions (see `api_views.LlmView.chat`): an unreachable server ("Can't reach
+the completion server at ... -- is it running?"), no reply within `timeout`,
+or a reply without usable content.
+
+The module's HTTP session to the completion server is closed when the module
+shuts down.
 
 ## See also
 

@@ -9,38 +9,7 @@
 
 ## 1. Get Python 3.12+
 
-### Windows
-
-1. Install from [python.org/downloads](https://www.python.org/downloads/) (check **"Add python.exe to PATH"**), or:
-   ```powershell
-   winget install Python.Python.3.12
-   ```
-2. Verify:
-   ```powershell
-   py -3.12 --version
-   ```
-
-### Debian / Ubuntu (apt)
-
-```bash
-sudo apt update
-sudo apt install python3.12 python3.12-venv python3-pip git
-```
-
-If `python3.12` isn't available on your release yet, add the [deadsnakes PPA](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa) first:
-
-```bash
-sudo add-apt-repository ppa:deadsnakes/ppa
-sudo apt update
-sudo apt install python3.12 python3.12-venv
-```
-
-### Arch Linux (pacman)
-
-```bash
-sudo pacman -S python git
-python --version   # confirm it's 3.12+
-```
+Install Python 3.12 or newer (and git) for your system — Windows, Debian/Ubuntu and Arch Linux instructions are in the root [`INSTALL.md`](../INSTALL.md#1-get-python-312). Check with `python3.12 --version` (Linux) or `py -3.12 --version` (Windows).
 
 ## 2. Clone the repository
 
@@ -80,11 +49,11 @@ pip install --upgrade pip
 pip install -e ./contractsKIT -e ./modulesKIT
 ```
 
-This pulls in `modulesKIT`'s third-party dependencies too (FastAPI, uvicorn, pydantic, unidecode).
+This pulls in `modulesKIT`'s third-party dependencies too (FastAPI, uvicorn, pydantic, unidecode, aiohttp — the last one is the `llm` module's client to its completion server).
 
 ## 5. Configure
 
-`modulesKIT/config.json` holds per-module settings (port, description, module-specific data like the `anyquotes` quote template) — it's not part of the installed package, so it's safe to edit freely. Paths inside it (like the data directory) are resolved relative to `modulesKIT/`, not your current directory.
+`modulesKIT/config.json` holds per-module settings (`port`, `description`, `auto_start` for the root `run.py`, and module-specific `data` like the `anyquotes` quote template — each module's doc under [`docs/`](docs) lists its own) — it's not part of the installed package, so it's safe to edit freely. Paths inside it (like the data directory) are resolved relative to `modulesKIT/`, not your current directory.
 
 ## 6. Run
 
@@ -92,7 +61,7 @@ This pulls in `modulesKIT`'s third-party dependencies too (FastAPI, uvicorn, pyd
 python modulesKIT/main_anyquotes.py
 ```
 
-Works from any directory — the launcher resolves its own `config.json`, `data/`, and `logs/` relative to its own location. Pass `-c /path/to/other-config.json` to use a different config file.
+Works from any directory — the launcher resolves its own `config.json`, `data/`, and `logs/` relative to its own location. Pass `-c /path/to/other-config.json` to use a different config file (`--help` lists the options). A module whose settings are invalid stops at startup with the reason in `modulesKIT/logs/main_<name>.log`.
 
 ## Verify
 

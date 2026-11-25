@@ -107,9 +107,9 @@ class EventCatalog:
         lines = [f"## **{info.title}**", f"-# {info.credit}"]
 
         if info.image_url:
-            lines.append(f"- [Banner](<{info.image_url}>)")
+            lines.append(f"- [Banner]({info.image_url})")
 
-        lines.append(f"- [Wiki Content]({info.link})")
+        lines.append(f"- [Wiki Content](<{info.link}>)")
         lines.append(f"*{info.note}*")
 
         return "\n".join(lines)

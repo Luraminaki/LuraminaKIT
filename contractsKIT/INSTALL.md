@@ -9,38 +9,7 @@
 
 ## 1. Get Python 3.12+
 
-### Windows
-
-1. Install from [python.org/downloads](https://www.python.org/downloads/) (check **"Add python.exe to PATH"**), or:
-   ```powershell
-   winget install Python.Python.3.12
-   ```
-2. Verify:
-   ```powershell
-   py -3.12 --version
-   ```
-
-### Debian / Ubuntu (apt)
-
-```bash
-sudo apt update
-sudo apt install python3.12 python3.12-venv python3-pip git
-```
-
-If `python3.12` isn't available on your release yet, add the [deadsnakes PPA](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa) first:
-
-```bash
-sudo add-apt-repository ppa:deadsnakes/ppa
-sudo apt update
-sudo apt install python3.12 python3.12-venv
-```
-
-### Arch Linux (pacman)
-
-```bash
-sudo pacman -S python git
-python --version   # confirm it's 3.12+
-```
+Install Python 3.12 or newer (and git) for your system — Windows, Debian/Ubuntu and Arch Linux instructions are in the root [`INSTALL.md`](../INSTALL.md#1-get-python-312). Check with `python3.12 --version` (Linux) or `py -3.12 --version` (Windows).
 
 ## 2. Clone alongside its dependents
 

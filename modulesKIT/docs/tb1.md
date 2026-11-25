@@ -9,8 +9,13 @@ schedule left to advertise.
 
 - **Launcher**: `main_tb1.py`
 - **Default port**: `8002`
-- **Data**: `data/tb1/pact.json` — copied as-is from hisobot (community-estimated
-  pact rates, banners, unit pools). Rarities: `B < A < S < SS < Z`.
+- **Data**: `data/tb1/pact.json` — from hisobot (community-estimated pact rates,
+  banners, unit pools; its unused "Road" blocks were dropped). Rarities:
+  `B < A < S < SS < Z`. Rolls draw with the real fractional rates (4.5% is
+  4.5%, not rounded). `characters.json`, `monsters.json`, `items.json`,
+  `buddy.json` and `events.json` hold the catalogs; their wiki links point to
+  the [Terra Battle Wiki](https://terrabattle.wiki.gg) on wiki.gg (it moved
+  there from Fandom).
 - **Daily-quest rotation and epoch** are *not* from hisobot's own copy — they're
   ported from a reverse-engineered analysis of the game's own daily-quest
   computation, so forecasts match the game's actual rotation logic. See
@@ -35,25 +40,32 @@ instead of two that can drift apart.
 
 | Discord command | Route | Params | Notes |
 |---|---|---|---|
-| `tb1.utils.roll` (alias `tb1.r`) | `GET /api/tb1/roll` | `pulls` (int, 1-100), `pof` (bool), `base` (rarity letter) | Simulates pact rolls. The pool always includes all 3 discontinued special-pact banners merged in -- by the time the game shut down they'd all run concurrently, so there's no real "pick a subset" state left to simulate. `pulls`/`pof`/`base` positional order matters for Discord dispatch. |
-| `tb1.utils.dq` (alias `tb1.dq`) | `GET /api/tb1/daily_quest` | `days` (int, 1-7, default 3, optional) | Forecasts the 41-day daily-quest rotation, starting today (UTC). |
-| `tb1.char` | `GET /api/tb1/characters` | `query` (rarity grade, name, or `random`; optional) | Lists a rarity tier of TB1's playable roster, or looks up one character by name. See `characters.py`. |
-| `tb1.mon` | `GET /api/tb1/monsters` | `query` (rarity grade, name, or `random`; optional) | Same shape as `tb1.char`, for monsters. See `monsters.py`. |
-| `tb1.item` | `GET /api/tb1/items` | `query` (category, name, or `random`; optional) | Lists an item category, or looks up one item by name. See `items.py`. |
-| `tb1.buddy` | `GET /api/tb1/buddies` | `query`, `filter2` (rarity/wiki-type/Omicron-tier, name, or `random`; both optional) | Lists TB1 companions by rarity, wiki type, or Omicron tier -- combine two of `query`/`filter2` to narrow a listing that's too big on its own (e.g. `tb1.buddy Z Sword`). See `buddy.py`'s module docstring for why 3 axes exist and how the oversized-listing prompt works. |
-| `tb1.recode` | `GET /api/tb1/recode` | `query` (1-based pair ID, optional) | Lists every base -> awakened (Λ) recode pair, or shows one pair's wiki links by ID. Resolves across both the character and monster rosters (a recoded monster can "graduate" to a playable character) -- see `recode.py`. |
-| `tb1.search` | `GET /api/tb1/search` | `query` (name, required) | Searches characters/monsters/items/companions at once for a name, instead of requiring you to already know which catalog it's in. Returns every match if a name exists in more than one catalog (e.g. "Bahamut" is both a character and a companion). |
-| one per entry in `data/tb1/events.json` | `GET /api/tb1/events/<key>` | none | Info card for one TB1 event/special quest/boss. **`events.json` is the source of truth for the full roster** — not duplicated here as a table, since it's dozens of entries and would drift. `/help path:tb1` lists every currently-registered one (with its aliases) at runtime; `curl .../api/tb1/url-list` does too. |
+| `!tb1.utils.roll` (alias `!tb1.r`) | `GET /api/tb1/roll` | `pulls` (int, 1-100), `pof` (bool), `base` (rarity letter) | Simulates pact rolls. The pool always includes all 3 discontinued special-pact banners merged in -- by the time the game shut down they'd all run concurrently, so there's no real "pick a subset" state left to simulate. `pulls`/`pof`/`base` positional order matters for Discord dispatch. |
+| `!tb1.utils.dq` (alias `!tb1.dq`) | `GET /api/tb1/daily_quest` | `days` (int, 1-7, default 3, optional) | Forecasts the 41-day daily-quest rotation, starting today (UTC). |
+| `!tb1.char` | `GET /api/tb1/characters` | `query` (rarity grade, name, or `random`; optional) | Lists a rarity tier of TB1's playable roster, or looks up one character by name. See `characters.py`. |
+| `!tb1.mon` | `GET /api/tb1/monsters` | `query` (rarity grade, name, or `random`; optional) | Same shape as `tb1.char`, for monsters. See `monsters.py`. |
+| `!tb1.item` | `GET /api/tb1/items` | `query` (category, name, or `random`; optional) | Lists an item category, or looks up one item by name. See `items.py`. |
+| `!tb1.buddy` | `GET /api/tb1/buddies` | `query`, `filter2` (rarity/wiki-type/Omicron-tier, name, or `random`; both optional) | Lists TB1 companions by rarity, wiki type, or Omicron tier -- combine two of `query`/`filter2` to narrow a listing that's too big on its own (e.g. `!tb1.buddy Z Sword`); a multi-word companion name (`!tb1.buddy Healing Wand`) is looked up as a name when its words aren't filters. See `buddy.py`'s module docstring for why 3 axes exist and how the oversized-listing prompt works. |
+| `!tb1.recode` | `GET /api/tb1/recode` | `query` (1-based pair ID, optional) | Lists every base -> awakened (Λ) recode pair, or shows one pair's wiki links by ID. Resolves across both the character and monster rosters (a recoded monster can "graduate" to a playable character) -- see `recode.py`. |
+| `!tb1.search` | `GET /api/tb1/search` | `query` (name; optional, but an empty query only returns a usage error) | Searches characters/monsters/items/companions at once for a name, instead of requiring you to already know which catalog it's in. Returns every match if a name exists in more than one catalog (e.g. "Bahamut" is both a character and a companion). |
+| `!<key>`, one per entry in `data/tb1/events.json` (e.g. `!tb1.kino.odin`) | `GET /api/tb1/events/<key>` | none | Info card for one TB1 event/special quest/boss. The 8 events with a flowchart (see below) also send it as a Discord attachment, served from `GET /api/tb1/events/<key>/flowchart`. **`events.json` is the source of truth for the full roster** — not duplicated here as a table, since it's dozens of entries and would drift. At runtime, `/help path:tb1` shows the categories folded (with their command counts), and `/help path:tb1.<category>` (e.g. `/help path:tb1.kino`) lists that category's commands with their aliases; `curl .../api/tb1/url-list` lists them all. |
 
-`tb1.char`/`tb1.mon`/`tb1.item`/`tb1.buddy` all accept the literal word `random` as
+`!tb1.char`/`!tb1.mon`/`!tb1.item`/`!tb1.buddy` all accept the literal word `random` as
 `query` to look up a random entry from that catalog instead of a specific rarity/
-type/name.
+type/name, and give a usage hint when `query` is empty.
+
+Names are matched leniently: casing, spaces and apostrophes don't matter, accents
+are optional (`Nakupi` finds `Nakupí`), and Omicron forms can be typed with a
+Latin `O` (`Suoh O` finds `Suoh Ο`); `Ⅱ`/`Ⅲ` forms stay distinct (`Suoh ΟⅡ` is not
+`Suoh Ο`).
 
 `characters.py`/`monsters.py`/`items.py`/`buddy.py` share their name-normalization,
-grid-rendering, and name-lookup plumbing via `_catalog.py` (extracted after the
-same block-chunking bugfix had to be hand-applied to all four independently --
-see that module's own docstring for what's shared and, just as importantly, what
-deliberately isn't).
+grid-rendering, name-lookup and query-answering plumbing via `_catalog.py`
+(`NameIndexedCatalog.answer` serves the usage / `random` / listing / name flow of
+every catalog command; characters and monsters are two instances of the same
+`RarityCatalog`) -- see that module's own docstring for what's shared and, just as
+importantly, what deliberately isn't. Two names that would match the same lookup
+key stop the module at startup instead of one shadowing the other.
 
 ### Aliases
 
@@ -78,19 +90,23 @@ through `commands`, which is keyed by every name *and* alias.
   attachment link from the 2018 command) is confirmed **dead** (404, re-verified
   directly) — not just a theoretical rot risk. `image_url` now points at the wiki's
   official banner instead; the original fan-made flowchart (recovered and dropped
-  in locally by hand, not re-fetchable from Discord anymore) is archived at
-  `data/tb1/events/tb1.special.arachnobot/` but not linked/displayed.
+  in locally by hand, not re-fetchable from Discord anymore) is kept at
+  `data/tb1/events/tb1.special.arachnobot/flowchart.png` and sent as an attachment
+  with the card.
 - Every event beyond `tb1.special.vengefulheart`/`tb1.special.arachnobot` has no
   hisobot precedent to port from — hisobot's `tb1` folder only ever shipped those
   two event-chart commands (checked its current commands, `commands/etc`, and
   `Archived`: nothing else). All other content in `events.json` is sourced directly
   from the Terra Battle Wiki.
-- `image_url` always points at each event's official wiki **banner**, not a
-  fan-made flowchart/chart, even where one exists (`vh`/`arachnobot` both have
-  fan-made charts archived locally alongside their banner, kept for a separate
-  planned use rather than displayed). Where a genuine image exists at all, it's
-  archived locally under `data/tb1/events/<key>/` as a resilience backup (see that
-  folder's `README.md`) — Discord always renders the *live* external URL, the
+- `image_url` always points at each event's official wiki **banner**, linked
+  from the card, not a flowchart. Flowcharts are separate: 8 events
+  (`tb1.special.vengefulheart`, `arachnobot`, `battlechamps`, `finalfantasyxv`,
+  `luciaexplorer`, `mobiusfinalfantasy`, `jadedragon`, `laststory`) set
+  `flowchart_file` in `events.json`, and their
+  `data/tb1/events/<key>/flowchart.png` is served by the module and sent as a
+  Discord attachment with the card. Banner images are also archived locally under
+  `data/tb1/events/<key>/` as a resilience backup (see that folder's
+  `README.md`) — the card always links the *live* external URL, the banner
   archive isn't served by anything. `meltingpotbeastfolk`, `meltingpothuman`, and
   `ultimatefive` have no image at all (verified: their wiki pages fall back to the
   site's generic logo, no dedicated art exists).
@@ -106,12 +122,16 @@ through `commands`, which is keyed by every name *and* alias.
 
 ## Adding or editing an event
 
-Pure data change: add/edit an entry in `data/tb1/events.json` and restart `tb1` —
+Pure data change: add/edit an entry in `data/tb1/events.json` and restart `tb1`
+(then `/reload` the bot, or restart it, to pick up a new command) —
 `TB1View` registers one route per entry automatically (`api_views.py`'s
 `_make_event_handler`), no code change needed. Unlike most of this codebase, keys
 here are *not* required to be valid Python identifiers — they're dotted command
 names (e.g. `tb1.kino.odin`), passed to `add_route`'s `name=` override rather than
-relied on as the handler function's own `__name__`.
+relied on as the handler function's own `__name__`. Keys and aliases must be
+lowercase, unique, and start with `tb1.` (checked at startup). To attach a
+flowchart, put it at `data/tb1/events/<key>/flowchart.png` and set
+`"flowchart_file": "flowchart.png"` on the entry.
 
 ## Example
 

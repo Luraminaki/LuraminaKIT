@@ -21,9 +21,9 @@ Discord  <-->  LuraminaKIT  --HTTP-->  modulesKIT/<module>  (FastAPI, one proces
                     (shared StandardResponse / ModuleManifest contract)
 ```
 
-A modulesKIT module never needs to know LuraminaKIT exists, and LuraminaKIT never hard-codes a module's routes — it reads them from `/api/<module>/url-list` at startup, using the shared contract types from `contractsKIT`. Adding a new module is meant to require no changes to LuraminaKIT's code, just a new entry in its `config.json`.
+A modulesKIT module never needs to know LuraminaKIT exists, and LuraminaKIT never hard-codes a module's routes — it reads them from `/api/<module>/url-list` at startup (and again on `/reload`), using the shared contract types from `contractsKIT`. Adding a new module is meant to require no changes to LuraminaKIT's code, just a new entry in its `config.json`.
 
-**Slash commands are a separate, LuraminaKIT-only thing.** Every command a modulesKIT module advertises (`tb1.char`, `!quote`, ...) is dispatched via the `!`-prefixed HTTP-proxy path shown above — that's the only interface a module ever needs to implement. LuraminaKIT's own `/help`, `/status`, `/reload` are registered directly on its Discord slash-command tree (`LuraminaKIT/modules/clients/discord_client.py`) and never touch a modulesKIT module or the HTTP-proxy path at all. A module cannot register a slash command today, and doesn't need to for anything built so far — see the `LuraminaKIT` README's "HOW IT WORKS" section for why (in short: slash commands require a live connection to Discord's gateway, which only LuraminaKIT itself has).
+**Slash commands are a separate, LuraminaKIT-only thing.** Every command a modulesKIT module advertises (`!tb1.char`, `!quote`, ...) is dispatched via the `!`-prefixed HTTP-proxy path shown above — that's the only interface a module ever needs to implement. LuraminaKIT's own `/help`, `/status`, `/reload` are registered directly on its Discord slash-command tree (`LuraminaKIT/src/LuraminaKIT/modules/clients/discord_client.py`) and never touch a modulesKIT module or the HTTP-proxy path at all. A module cannot register a slash command today, and doesn't need to for anything built so far — see the `LuraminaKIT` README's "HOW IT WORKS" section for why (in short: slash commands require a live connection to Discord's gateway, which only LuraminaKIT itself has).
 
 ## INSTALLATION
 
@@ -35,7 +35,7 @@ See [`HOWTO.md`](HOWTO.md) for the contribution workflow and commit conventions 
 
 ## VERSIONS
 
-Each project versions itself independently — see its own `README.md` for its version history.
+Each project versions itself independently (current versions: `contractsKIT` 0.2.0, `modulesKIT` 0.1.0, `LuraminaKIT` 0.2.0 — each project's `pyproject.toml` is the reference). What changed in each release is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## TABLE OF CONTENT
 
