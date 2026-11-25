@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 import pytest
 
 from modulesKIT.modules.anyquotes.anyquotes import AnyQuotes, QuoteFile
-from modulesKIT.modules.helpers.generic_config import AppConfig
 
 if TYPE_CHECKING:
     import pathlib
@@ -29,14 +28,7 @@ def make_quotes(tmp_path: "pathlib.Path", files: dict[str, str]) -> AnyQuotes:
     data.mkdir(parents=True)
     for name, content in files.items():
         _ = (data / name).write_text(content, encoding="utf-8")
-    config = AppConfig.model_validate(
-        {
-            "directories": {"data_directory": str(tmp_path / "data")},
-            "modules": {"anyquotes": {"port": 8001, "data": {"template": "<quote>|<source_file>"}}},
-            "version": "test",
-        }
-    )
-    return AnyQuotes("anyquotes", config)
+    return AnyQuotes(data, template="<quote>|<source_file>")
 
 
 def test_every_quote_is_equally_likely_whatever_its_file(tmp_path: "pathlib.Path") -> None:

@@ -32,7 +32,8 @@ class RouteDescriptor(BaseModel):
         description: Human-readable description of what the route does.
         methods: HTTP methods the route accepts.
         query_params: Query parameters the route accepts.
-        response_model: `repr` of the route's pydantic response model, if any.
+        response_model: Name of the route's pydantic response model (e.g.
+            `"StandardResponse[str]"`), if any. Informative only.
         aliases: Extra command names LuraminaKIT should dispatch to this route,
             alongside `name`.
         attachment_paths: Where this command's companion files can each be fetched

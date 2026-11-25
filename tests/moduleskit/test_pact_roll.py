@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from modulesKIT.modules.helpers.generic_config import AppConfig
 from modulesKIT.modules.tb1.pact_roll import MAX_PULLS, PactRoller
 
 if TYPE_CHECKING:
@@ -45,14 +44,7 @@ def make_roller(
         },
     }
     _ = (data / "pact.json").write_text(json.dumps(pact), encoding="utf-8")
-    config = AppConfig.model_validate(
-        {
-            "directories": {"data_directory": str(tmp_path / "data")},
-            "modules": {"tb1": {"port": 8002}},
-            "version": "test",
-        }
-    )
-    return PactRoller("tb1", config)
+    return PactRoller(data)
 
 
 def test_fractional_rates_are_honoured(tmp_path: "pathlib.Path") -> None:

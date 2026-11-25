@@ -6,13 +6,15 @@ from typing import TYPE_CHECKING
 import aiohttp
 import pytest
 from aiohttp import web
-from aiohttp.test_utils import BaseTestServer, TestServer
+from aiohttp.test_utils import TestServer
 
 from contractsKIT import StatusFunction
 from LuraminaKIT.modules.helpers import req_mngr
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+
+    from aiohttp.test_utils import BaseTestServer
 
 
 async def ok(_request: web.Request) -> web.Response:
@@ -77,7 +79,7 @@ async def server() -> "AsyncIterator[BaseTestServer]":
     ],
 )
 async def test_failures_are_worded_for_the_user(
-    server: BaseTestServer, path: str, seconds: float, error: str
+    server: "BaseTestServer", path: str, seconds: float, error: str
 ) -> None:
     """A bad argument, a slow module and a wrong route each say what happened."""
     async with aiohttp.ClientSession() as session:
@@ -87,7 +89,7 @@ async def test_failures_are_worded_for_the_user(
     assert resp.error == error
 
 
-async def test_success_is_parsed(server: BaseTestServer) -> None:
+async def test_success_is_parsed(server: "BaseTestServer") -> None:
     """A module's `StandardResponse` comes back as is."""
     async with aiohttp.ClientSession() as session:
         resp = await req_mngr.request(session, str(server.make_url("/ok")))

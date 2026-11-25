@@ -2,8 +2,7 @@
 """@author: Luraminaki"""
 
 import logging
-import random
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from fastapi.responses import FileResponse
 
@@ -25,6 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
     from modulesKIT.modules.helpers.generic_config import AppConfig
+    from modulesKIT.modules.tb1._catalog import NameIndexedCatalog, RarityCatalog
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -79,6 +79,23 @@ def _make_flowchart_handler(
     return handler
 
 
+def _answer(catalog: "NameIndexedCatalog[Any]", query: str, unknown: str) -> StandardResponse[str]:
+    """Serve a catalog command's query (see `NameIndexedCatalog.answer`).
+
+    Args:
+        catalog: The catalog behind the command.
+        query: The user's query.
+        unknown: What `query` should have named, for the error message.
+
+    Returns:
+        The catalog's answer, or an error naming what wasn't found.
+    """
+    text = catalog.answer(query)
+    if text is None:
+        return StandardResponse[str].fail(f"Unknown {unknown}: {query!r}")
+    return StandardResponse[str].ok(text)
+
+
 class TB1View(generic_api_views.GenericViews):
     """Exposes `tb1.utils.roll`, `tb1.utils.dq`, `tb1.char`, and one route per
     event in `data/tb1/events.json`.
@@ -88,29 +105,22 @@ class TB1View(generic_api_views.GenericViews):
     explicitly rather than relying on the endpoint's own `__name__`.
     """
 
-    def __init__(self, modules_config: "AppConfig | None" = None, *args, **kwargs) -> None:
-        """Load pact/event data and register this module's routes.
+    def __init__(self, module_name: str, modules_config: "AppConfig") -> None:
+        """Load the tb1 data and register this module's routes.
 
         Args:
+            module_name: Name of this module in `modules_config`.
             modules_config: Loaded application configuration.
-            *args: Forwarded to `GenericViews`.
-            **kwargs: Forwarded to `GenericViews`.
         """
-        super().__init__(*args, modules_config=modules_config, **kwargs)
+        super().__init__(module_name, modules_config)
 
-        self.roller: pact_roll.PactRoller = pact_roll.PactRoller(self.module_name, modules_config)
+        self.roller: pact_roll.PactRoller = pact_roll.PactRoller(self.data_dir)
         self.schedule: daily_quest.DailyQuestSchedule = daily_quest.DailyQuestSchedule()
-        self.catalog: events.EventCatalog = events.EventCatalog(self.module_name, modules_config)
-        self.roster: characters.CharacterCatalog = characters.CharacterCatalog(
-            self.module_name, modules_config
-        )
-        self.monster_roster: monsters.MonsterCatalog = monsters.MonsterCatalog(
-            self.module_name, modules_config
-        )
-        self.item_catalog: items.ItemCatalog = items.ItemCatalog(self.module_name, modules_config)
-        self.buddy_catalog: buddy.BuddyCatalog = buddy.BuddyCatalog(
-            self.module_name, modules_config
-        )
+        self.catalog: events.EventCatalog = events.EventCatalog(self.data_dir)
+        self.roster: RarityCatalog = characters.load_characters(self.data_dir)
+        self.monster_roster: RarityCatalog = monsters.load_monsters(self.data_dir)
+        self.item_catalog: items.ItemCatalog = items.ItemCatalog(self.data_dir)
+        self.buddy_catalog: buddy.BuddyCatalog = buddy.BuddyCatalog(self.data_dir)
         self.recode_catalog: recode.RecodeCatalog = recode.RecodeCatalog(
             self.roster, self.monster_roster
         )
@@ -244,99 +254,43 @@ class TB1View(generic_api_views.GenericViews):
         return StandardResponse[str].ok(self.roller.render(results))
 
     async def tb1char(self, query: str = "") -> StandardResponse[str]:
-        """List one TB1 rarity tier, or look up one character by name.
+        """List one rarity tier of playable characters, or look one up by name.
 
         Args:
-            query: A rarity grade (`Z`, `SS`, `S`, `A`, `B`, any casing) to list
-                that tier, a character name to look it up (spaces/apostrophes/
-                casing don't matter, see `_catalog.normalize`), or empty for
-                a usage hint. Deliberately doesn't default to dumping the whole
-                190-character roster.
+            query: A rarity grade (any casing), a character name (spaces/apostrophes/
+                casing don't matter), `random`, or empty for a usage hint.
 
         Returns:
-            A `StandardResponse` wrapping the rendered tier, character info
-            card, or usage hint -- or an error if `query` matched neither a
-            known rarity nor a known character.
+            The tier, the character's card or the usage hint; an error if `query`
+            matched neither a rarity in use nor a character.
         """
-        if not query:
-            return StandardResponse[str].ok(self.roster.render_usage())
-
-        if query.strip().lower() == "random":
-            return StandardResponse[str].ok(
-                self.roster.render_entry(random.choice(self.roster.characters))
-            )
-
-        rarity = self.roster.find_rarity(query)
-        if rarity is not None:
-            return StandardResponse[str].ok(self.roster.render_tier(rarity))
-
-        entry = self.roster.find(query)
-        if entry is not None:
-            return StandardResponse[str].ok(self.roster.render_entry(entry))
-
-        return StandardResponse[str].fail(f"Unknown character or rarity: {query!r}")
+        return _answer(self.roster, query, "character or rarity")
 
     async def tb1mon(self, query: str = "") -> StandardResponse[str]:
-        """List one TB1 rarity tier of monsters, or look up one monster by name.
+        """List one rarity tier of monsters, or look one up by name.
 
         Args:
-            query: A rarity grade (`Z`, `SS`, `S`, `A`, `B`, `C`, `D`, any casing)
-                to list that tier, a monster name to look it up, or empty for a
-                usage hint.
+            query: A rarity grade (any casing), a monster name, `random`, or empty for
+                a usage hint.
 
         Returns:
-            A `StandardResponse` wrapping the rendered tier, monster info card,
-            or usage hint -- or an error if `query` matched neither a known
-            rarity nor a known monster.
+            The tier, the monster's card or the usage hint; an error if `query`
+            matched neither a rarity in use nor a monster.
         """
-        if not query:
-            return StandardResponse[str].ok(self.monster_roster.render_usage())
-
-        if query.strip().lower() == "random":
-            return StandardResponse[str].ok(
-                self.monster_roster.render_entry(random.choice(self.monster_roster.monsters))
-            )
-
-        rarity = self.monster_roster.find_rarity(query)
-        if rarity is not None:
-            return StandardResponse[str].ok(self.monster_roster.render_tier(rarity))
-
-        entry = self.monster_roster.find(query)
-        if entry is not None:
-            return StandardResponse[str].ok(self.monster_roster.render_entry(entry))
-
-        return StandardResponse[str].fail(f"Unknown monster or rarity: {query!r}")
+        return _answer(self.monster_roster, query, "monster or rarity")
 
     async def tb1item(self, query: str = "") -> StandardResponse[str]:
-        """List one TB1 item category, or look up one item by name.
+        """List one item category, or look up one item by name.
 
         Args:
-            query: A category name (spaces/hyphens optional, e.g. `Tickets` or
-                `power-up`) to list that category, an item name to look it up,
-                or empty for a usage hint.
+            query: A category (spaces/hyphens optional, e.g. `Tickets` or `power-up`),
+                an item name, `random`, or empty for a usage hint.
 
         Returns:
-            A `StandardResponse` wrapping the rendered category, item info card,
-            or usage hint -- or an error if `query` matched neither a known
-            category nor a known item.
+            The category, the item's card or the usage hint; an error if `query`
+            matched neither a category nor an item.
         """
-        if not query:
-            return StandardResponse[str].ok(self.item_catalog.render_usage())
-
-        if query.strip().lower() == "random":
-            return StandardResponse[str].ok(
-                self.item_catalog.render_entry(random.choice(self.item_catalog.items))
-            )
-
-        category = self.item_catalog.find_category(query)
-        if category is not None:
-            return StandardResponse[str].ok(self.item_catalog.render_category(category))
-
-        entry = self.item_catalog.find(query)
-        if entry is not None:
-            return StandardResponse[str].ok(self.item_catalog.render_entry(entry))
-
-        return StandardResponse[str].fail(f"Unknown item or category: {query!r}")
+        return _answer(self.item_catalog, query, "item or category")
 
     async def tb1buddy(self, query: str = "", filter2: str = "") -> StandardResponse[str]:
         """List TB1 companions by rarity/type/Omicron tier (up to two), or find one by name.
@@ -352,34 +306,8 @@ class TB1View(generic_api_views.GenericViews):
             A `StandardResponse` wrapping the rendered listing, companion info
             card, or usage hint -- or an error if nothing matched.
         """
-        if not query:
-            return StandardResponse[str].ok(self.buddy_catalog.render_usage())
-
-        if query.strip().lower() == "random":
-            return StandardResponse[str].ok(
-                self.buddy_catalog.render_entry(random.choice(self.buddy_catalog.buddies))
-            )
-
         if not filter2:
-            rarity = self.buddy_catalog.find_rarity(query)
-            if rarity is not None:
-                return StandardResponse[str].ok(self.buddy_catalog.render_tier(rarity))
-
-            type_ = self.buddy_catalog.find_type(query)
-            if type_ is not None:
-                return StandardResponse[str].ok(self.buddy_catalog.render_type(type_))
-
-            tier = self.buddy_catalog.find_omicron_tier(query)
-            if tier is not None:
-                return StandardResponse[str].ok(self.buddy_catalog.render_omicron_tier(tier))
-
-            entry = self.buddy_catalog.find(query)
-            if entry is not None:
-                return StandardResponse[str].ok(self.buddy_catalog.render_entry(entry))
-
-            return StandardResponse[str].fail(
-                f"Unknown companion, rarity, type, or Omicron tier: {query!r}"
-            )
+            return _answer(self.buddy_catalog, query, "companion, rarity, type, or Omicron tier")
 
         axes: dict[str, str] = {}
         unresolved: list[str] = []

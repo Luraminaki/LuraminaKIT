@@ -1,31 +1,33 @@
 #!/usr/bin/env python3
-"""Shared name-normalization, grid-rendering, and name-lookup helpers for tb1's catalogs.
+"""What tb1's catalogs (`characters`/`monsters`/`items`/`buddy`) have in common.
 
-The catalogs are `characters`/`monsters`/`items`/`buddy`. Each catalog was originally
-written independently and carried its own copy of these three pieces, byte-for-byte
-identical (`items.py`'s `_normalize` was the one exception -- it skipped the
-`Λ`-handling since no item name needs it, but applying that same handling there is
-harmless: it's simply a no-op for every item name). That duplication had a real cost,
-not just a stylistic one: the block-chunking fix for oversized listings (splitting a
-listing into multiple complete fenced blocks so Discord's message chunker never cuts
-through a code fence) had to be discovered once and then hand-applied three more times
-to catch up the other three files. Extracting the identical parts here means a future
-fix like that only has to happen once.
+- `normalize`: the lookup key of a name or a user query;
+- `render_grid`: a listing as monospaced name grids that fit Discord messages;
+- `load_entries`: a `<name>: {fields}` data file as validated entries;
+- `AxisIndex`: names grouped by one attribute (rarity, type, category...);
+- `NameIndexedCatalog`: name lookup, plus `answer`, the query flow every catalog
+  command follows (usage hint / `random` / listing / entry card);
+- `RarityCatalog`: a complete catalog of entries graded by rarity (characters and
+  monsters are two instances of it).
 
-What's deliberately *not* here: rarity/type/category-indexing logic
-(`find_rarity`, `_by_rarity`, ...). Those look similar across catalogs at a
-glance, but `buddy.py`'s rarity index excludes Omicron-flagged entries while
-`characters.py`/`monsters.py`'s don't, and `items.py` doesn't have a rarity axis
-at all -- forcing those into a shared shape would trade a small amount of
-duplication for a genuinely confusing abstraction. Only the parts that were
-truly identical got moved.
+A catalog whose listing leaves some entries out (buddy's rarity listing excludes
+Omicron variants) builds its `AxisIndex` from the filtered entries.
 
 @author: Luraminaki
 """
 
+import json
+import random
 import re
 import unicodedata
-from typing import Protocol
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Protocol, override
+
+from pydantic import BaseModel
+
+if TYPE_CHECKING:
+    import pathlib
+    from collections.abc import Iterable, Sequence
 
 LAMBDA = "Λ"
 OMICRON = "Ο"  # Greek capital omicron (U+039F), not the Latin O
@@ -35,6 +37,8 @@ _NON_ALNUM = re.compile(r"[^a-z0-9]")
 # practice (D/C are generic recruitable mobs' territory), but the full scale is
 # kept here so sorting/rendering doesn't silently break if that ever changes.
 RARITY_ORDER: tuple[str, ...] = ("D", "C", "B", "A", "S", "SS", "Z")
+# Listings and usage hints show the highest grades first.
+RARITY_DESCENDING: tuple[str, ...] = tuple(reversed(RARITY_ORDER))
 
 # Target character width for each tier/category's name grid -- picked to stay
 # readable in Discord's mobile code-block view (which doesn't wrap, only
@@ -45,6 +49,8 @@ GRID_WIDTH = 42
 # Keeps any single fenced block comfortably under Discord's 2000-character
 # message limit even at GRID_WIDTH's widest row -- see `render_grid`.
 MAX_ROWS_PER_BLOCK = 40
+
+RANDOM_QUERY = "random"
 
 
 def normalize(text: str, omicron: str = "omicron") -> str:
@@ -78,19 +84,13 @@ def normalize(text: str, omicron: str = "omicron") -> str:
     return _NON_ALNUM.sub("", without_accents)
 
 
-def render_grid(header: str, names: list[str]) -> str:
+def render_grid(header: str, names: "Sequence[str]") -> str:
     """Render a header plus one or more monospaced name grids.
 
-    A single comma-separated line reads fine for a handful of names, but some
-    of these catalogs have well over a hundred entries in one bucket -- an
-    unbroken wall of text at that size. A fixed-width grid (column count picked
-    from the longest name in this particular listing, so one with a few long
-    names doesn't force sparse columns onto every other listing) keeps it
-    scannable, and capping each fenced block at `MAX_ROWS_PER_BLOCK` rows keeps
-    every block comfortably under Discord's 2000-character message limit --
-    a single unbroken block that size would risk the bot's own `chunk_message`
-    slicing mid-block, leaving a dangling ` ``` ` in one message and an orphaned
-    one in the next.
+    A fixed-width grid (column count picked from the longest name in this listing)
+    keeps a bucket of a hundred names scannable, and capping each fenced block at
+    `MAX_ROWS_PER_BLOCK` rows keeps every block under Discord's 2000-character
+    message limit, so a long listing splits between complete blocks.
 
     Args:
         header: Header line, e.g. `"Z (168)"` or `"Tickets (3)"`.
@@ -107,13 +107,96 @@ def render_grid(header: str, names: list[str]) -> str:
         "".join(name.ljust(col_width) for name in ordered[i : i + num_cols]).rstrip()
         for i in range(0, len(ordered), num_cols)
     ]
-
     blocks = [
         "\n".join(rows[i : i + MAX_ROWS_PER_BLOCK]) for i in range(0, len(rows), MAX_ROWS_PER_BLOCK)
     ]
     fenced = "\n".join(f"```\n{block}\n```" for block in blocks)
-
     return f"**{header}**\n{fenced}"
+
+
+def load_entries[ModelT: BaseModel](path: "pathlib.Path", model: type[ModelT]) -> list[ModelT]:
+    """Load a `{"<name>": {<fields>}, ...}` data file, in file order.
+
+    Args:
+        path: The JSON data file.
+        model: The entry model; receives each entry's fields plus `name`.
+
+    Returns:
+        The validated entries.
+    """
+    raw: dict[str, dict[str, object]] = json.loads(path.read_text(encoding="utf-8"))
+    return [model.model_validate({"name": name, **fields}) for name, fields in raw.items()]
+
+
+class AxisIndex:
+    """Entry names grouped by one attribute (rarity, type, category...).
+
+    Attributes:
+        labels: Every attribute value present, in the given `order`, or in order of
+            first appearance (the data files' own order reads better than A-Z).
+    """
+
+    def __init__(self, pairs: "Iterable[tuple[str, str]]", order: "Sequence[str] | None" = None):
+        """Group the names.
+
+        Args:
+            pairs: `(attribute value, entry name)` for each entry to list.
+            order: Preferred order of the attribute values; values not in it are dropped.
+        """
+        self._names: dict[str, list[str]] = {}
+        self._labels: dict[str, str] = {}
+        for label, name in pairs:
+            key = normalize(label)
+            self._names.setdefault(key, []).append(name)
+            self._labels[key] = label
+
+        present = list(self._labels.values())
+        self.labels: list[str] = (
+            present if order is None else [label for label in order if label in present]
+        )
+
+    def find(self, query: str) -> str | None:
+        """Resolve a user-typed attribute value, tolerant of casing/spacing.
+
+        Args:
+            query: Value as typed (`ss`, `power-up`, `omicron ii`...).
+
+        Returns:
+            The value's canonical label, or `None` if no entry has it.
+        """
+        label = self._labels.get(normalize(query))
+        return label if label in self.labels else None
+
+    def names(self, label: str) -> list[str]:
+        """List the entries having one value.
+
+        Args:
+            label: A label returned by `find`.
+
+        Returns:
+            Their names, in data order.
+        """
+        return self._names[normalize(label)]
+
+    def render(self, label: str) -> str:
+        """Render the entries having one value as a name grid.
+
+        Args:
+            label: A label returned by `find`.
+
+        Returns:
+            The listing, headed `<label> (<count>)`.
+        """
+        names = self.names(label)
+        return render_grid(f"{label} ({len(names)})", names)
+
+    def usage(self) -> str:
+        """List the values present, for a usage hint.
+
+        Returns:
+            The labels, comma-separated and code-formatted.
+        """
+        return ", ".join(f"`{label}`" for label in self.labels)
 
 
 class _Named(Protocol):
@@ -125,12 +208,14 @@ class _Named(Protocol):
         ...
 
 
-class NameIndexedCatalog[EntryT: _Named]:
-    """Base class providing name-keyed lookup, shared by every tb1 catalog.
+class NameIndexedCatalog[EntryT: _Named](ABC):
+    """Name lookup and the query flow shared by every tb1 catalog.
 
-    Subclasses call `super().__init__(entries)` after building their own
-    entry list, then keep whatever axis-specific indexing (`_by_rarity`,
-    `_by_category`, ...) they each need on top of this.
+    Subclasses provide `render_usage`, `render_entry` and, when they list entries
+    by some attribute, `render_listing`; `answer` then serves a command's query.
+
+    Attributes:
+        entries: Every entry, in data order.
     """
 
     def __init__(self, entries: list[EntryT]) -> None:
@@ -147,6 +232,7 @@ class NameIndexedCatalog[EntryT: _Named]:
             ValueError: If two entries fold to the same exact key: one of them could
                 never be looked up.
         """
+        self.entries: list[EntryT] = entries
         self._by_key: dict[str, EntryT] = {}
         for entry in entries:
             key = normalize(entry.name)
@@ -173,3 +259,138 @@ class NameIndexedCatalog[EntryT: _Named]:
             The matching entry, or `None` if `query` doesn't resolve to one.
         """
         return self._by_key.get(normalize(query))
+
+    @abstractmethod
+    def render_usage(self) -> str:
+        """Render the command's usage hint, shown when no query was given.
+
+        Returns:
+            Markdown usage text.
+        """
+
+    @abstractmethod
+    def render_entry(self, entry: EntryT) -> str:
+        """Render one entry's info card.
+
+        Args:
+            entry: The entry.
+
+        Returns:
+            Markdown card, its wiki link left unmasked so Discord embeds a preview.
+        """
+
+    def render_listing(self, query: str) -> str | None:
+        """Render the listing a query names (a rarity, a category...), if it names one.
+
+        Args:
+            query: The user's query.
+
+        Returns:
+            The listing, or `None` if `query` names no listing (the default: no axis).
+        """
+        del query
+        return None
+
+    def answer(self, query: str) -> str | None:
+        """Serve a catalog command's query.
+
+        Args:
+            query: Empty (usage hint), `random`, a listing name, or an entry name.
+
+        Returns:
+            The text to send, or `None` if `query` matches nothing.
+        """
+        if not query.strip():
+            return self.render_usage()
+        if query.strip().lower() == RANDOM_QUERY:
+            return self.render_entry(random.choice(self.entries))
+        listing = self.render_listing(query)
+        if listing is not None:
+            return listing
+        entry = self.find(query)
+        return None if entry is None else self.render_entry(entry)
+
+
+class RarityEntry(BaseModel):
+    """An entry graded by rarity: a playable character or a monster.
+
+    Attributes:
+        name: Display name, e.g. `"Bahl"` or `"Bahl Λ"` for its awakened form.
+        rarity: Rarity grade, one of `RARITY_ORDER`.
+        link: Wiki page of the entry.
+    """
+
+    name: str
+    rarity: str
+    link: str
+
+
+class RarityCatalog(NameIndexedCatalog[RarityEntry]):
+    """Entries listed by rarity grade and looked up by name (`!tb1.char`, `!tb1.mon`)."""
+
+    def __init__(
+        self, entries: list[RarityEntry], *, noun: str, command: str, examples: tuple[str, str]
+    ) -> None:
+        """Index the entries.
+
+        Args:
+            entries: The entries.
+            noun: What an entry is, plural capitalized for the title (`"Characters"`).
+            command: The Discord command, without prefix (`"tb1.char"`).
+            examples: A rarity and a name to show in the usage hint.
+        """
+        super().__init__(entries)
+        self.noun: str = noun
+        self.command: str = command
+        self.examples: tuple[str, str] = examples
+        self.rarity: AxisIndex = AxisIndex(
+            ((entry.rarity, entry.name) for entry in entries), order=RARITY_DESCENDING
+        )
+
+    @override
+    def render_usage(self) -> str:
+        """Render the usage hint: by rarity, by name, at random.
+
+        Returns:
+            Markdown usage text listing the grades in use.
+        """
+        command, (rarity, name) = f"!{self.command}", self.examples
+        singular = self.noun.lower().removesuffix("s")
+        return "\n".join(
+            [
+                f"**Terra Battle {self.noun}**",
+                f"Specify a rarity grade or a {singular} name:",
+                f"- `{command} <rarity>` -- lists that tier, e.g. `{command} {rarity}` "
+                + f"(grades in use: {self.rarity.usage()})",
+                f"- `{command} <name>` -- looks up a {singular}'s wiki page, "
+                + f"e.g. `{command} {name}` (spaces/apostrophes optional)",
+                f"- `{command} random` -- looks up a random {singular}",
+            ]
+        )
+
+    @override
+    def render_listing(self, query: str) -> str | None:
+        """Render a rarity tier if `query` is a grade in use.
+
+        Args:
+            query: The user's query.
+
+        Returns:
+            The tier's name grid, or `None`.
+        """
+        rarity = self.rarity.find(query)
+        return None if rarity is None else self.rarity.render(rarity)
+
+    @override
+    def render_entry(self, entry: RarityEntry) -> str:
+        """Render name, rarity and wiki link.
+
+        Args:
+            entry: The entry.
+
+        Returns:
+            Markdown card.
+        """
+        return "\n".join(
+            [f"## **{entry.name}**", f"-# Rarity {entry.rarity}", f"- [Wiki Content]({entry.link})"]
+        )

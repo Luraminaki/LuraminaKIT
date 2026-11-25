@@ -20,7 +20,6 @@ no combination other than "all three" ever reflected a real, live pool state.
 
 import json
 import logging
-import pathlib
 import random
 from collections import Counter
 from typing import TYPE_CHECKING, ClassVar, cast
@@ -28,7 +27,7 @@ from typing import TYPE_CHECKING, ClassVar, cast
 from pydantic import BaseModel, ConfigDict
 
 if TYPE_CHECKING:
-    from modulesKIT.modules.helpers.generic_config import AppConfig
+    import pathlib
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -61,7 +60,7 @@ class PactPool(BaseModel):
     specials: dict[str, dict[str, list[str]]]
 
     @classmethod
-    def from_file(cls, path: pathlib.Path) -> "PactPool":
+    def from_file(cls, path: "pathlib.Path") -> "PactPool":
         """Load and reshape `pact.json` into a `PactPool`.
 
         `units` in the source file mixes the 5 base rarity tiers with the PoF and
@@ -122,24 +121,13 @@ class RollResult(BaseModel):
 class PactRoller:
     """Simulates TB1 pact rolls against the community-estimated rates in `pact.json`."""
 
-    def __init__(
-        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
-    ) -> None:
-        """Load this module's pact data file.
+    def __init__(self, data_dir: "pathlib.Path") -> None:
+        """Load the pact data file.
 
         Args:
-            module_name: Name of this module, used to look up its data folder.
-            modules_config: Loaded application configuration.
-
-        Raises:
-            ValueError: If `module_name` or `modules_config` is missing.
+            data_dir: The tb1 module's data folder.
         """
-        if not modules_config or not module_name:
-            raise ValueError(f"{type(self).__name__} needs a module_name and a modules_config")
-
-        data_path = (
-            pathlib.Path(modules_config.directories.data_directory) / module_name / "pact.json"
-        )
+        data_path = data_dir / "pact.json"
         self.pact: PactPool = PactPool.from_file(data_path)
 
     def _build_pool(self, pof: bool) -> dict[str, list[str]]:

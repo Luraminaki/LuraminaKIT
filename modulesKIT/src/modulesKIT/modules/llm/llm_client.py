@@ -14,23 +14,38 @@ answered.
 """
 
 import logging
-from typing import TYPE_CHECKING
 
 import aiohttp
-from pydantic import BaseModel
-
-if TYPE_CHECKING:
-    from modulesKIT.modules.helpers.generic_config import AppConfig
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
-_DEFAULT_BASE_URL = "http://127.0.0.1:8080"
-_DEFAULT_MODEL = "local-model"
-_DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant."
-_DEFAULT_MAX_TOKENS = 512
-_DEFAULT_TEMPERATURE = 0.7
-_DEFAULT_TIMEOUT = 60.0
+# The bot waits this much longer than the module does, so the module's own timeout
+# error (clear message) reaches the user rather than the bot's generic one.
+BOT_TIMEOUT_MARGIN_SECONDS = 5.0
+# `contractsKIT.RouteDescriptor.timeout` is at most 120 s, margin included.
+MAX_TIMEOUT_SECONDS = 120.0 - BOT_TIMEOUT_MARGIN_SECONDS
+
+
+class LlmSettings(BaseModel):
+    """The llm module's settings (`data` of its config.json entry; numbers may be strings).
+
+    Attributes:
+        base_url: Root URL of the OpenAI-compatible server.
+        model: Model name sent with each request.
+        system_prompt: System message prepended to each conversation.
+        max_tokens: Maximum length of a reply, in tokens.
+        temperature: Sampling temperature.
+        timeout: Seconds to wait for the server's reply.
+    """
+
+    base_url: str = "http://127.0.0.1:8080"
+    model: str = "local-model"
+    system_prompt: str = "You are a helpful assistant."
+    max_tokens: int = Field(default=512, gt=0)
+    temperature: float = Field(default=0.7, ge=0, le=2)
+    timeout: float = Field(default=60.0, gt=0, le=MAX_TIMEOUT_SECONDS)
 
 
 class _ChatMessage(BaseModel):
@@ -55,30 +70,18 @@ class _ChatCompletionResponse(BaseModel):
 class LlmClient:
     """Sends chat completions to a configured OpenAI-compatible server."""
 
-    def __init__(
-        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
-    ) -> None:
-        """Read this module's connection settings from its own config `data`.
+    def __init__(self, settings: LlmSettings) -> None:
+        """Keep the connection settings; the HTTP session opens on first use.
 
         Args:
-            module_name: Name of this module, used to look up its config.
-            modules_config: Loaded application configuration.
-
-        Raises:
-            ValueError: If `module_name` or `modules_config` is missing.
+            settings: The module's validated settings.
         """
-        if not modules_config or not module_name:
-            raise ValueError(
-                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
-            )
-
-        data = modules_config.modules[module_name].data
-        self.base_url: str = data.get("base_url", _DEFAULT_BASE_URL).rstrip("/")
-        self.model: str = data.get("model", _DEFAULT_MODEL)
-        self.system_prompt: str = data.get("system_prompt", _DEFAULT_SYSTEM_PROMPT)
-        self.max_tokens: int = int(data.get("max_tokens", str(_DEFAULT_MAX_TOKENS)))
-        self.temperature: float = float(data.get("temperature", str(_DEFAULT_TEMPERATURE)))
-        self.timeout: float = float(data.get("timeout", str(_DEFAULT_TIMEOUT)))
+        self.base_url: str = settings.base_url.rstrip("/")
+        self.model: str = settings.model
+        self.system_prompt: str = settings.system_prompt
+        self.max_tokens: int = settings.max_tokens
+        self.temperature: float = settings.temperature
+        self.timeout: float = settings.timeout
 
         self._session: aiohttp.ClientSession | None = None
 

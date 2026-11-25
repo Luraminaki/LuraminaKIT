@@ -23,17 +23,17 @@ logger.setLevel(logging.INFO)
 class QuotesView(generic_api_views.GenericViews):
     """Exposes the `/quote` route backed by `anyquotes.AnyQuotes`."""
 
-    def __init__(self, modules_config: "AppConfig | None" = None, *args, **kwargs) -> None:
+    def __init__(self, module_name: str, modules_config: "AppConfig") -> None:
         """Load the module's quote files and register the `/quote` route.
 
         Args:
+            module_name: Name of this module in `modules_config`.
             modules_config: Loaded application configuration.
-            *args: Forwarded to `GenericViews`.
-            **kwargs: Forwarded to `GenericViews`.
         """
-        super().__init__(*args, modules_config=modules_config, **kwargs)
-
-        self.aq: anyquotes.AnyQuotes = anyquotes.AnyQuotes(self.module_name, modules_config)
+        super().__init__(module_name, modules_config)
+        self.aq: anyquotes.AnyQuotes = anyquotes.AnyQuotes(
+            self.data_dir, self.module_data.get("template", "<quote>\n> <author>")
+        )
         sources = ", ".join(file.path.stem for file in self.aq.files)
         self.add_route(
             "/quote",

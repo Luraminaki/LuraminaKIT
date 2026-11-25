@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-def generic_create_app(config: AppConfig, module_views: "GenericViews | None" = None) -> FastAPI:
+def generic_create_app(config: "AppConfig", module_views: "GenericViews") -> FastAPI:
     """Build the FastAPI app for a module, wiring in its router and CORS middleware.
 
     Args:
@@ -42,17 +42,12 @@ def generic_create_app(config: AppConfig, module_views: "GenericViews | None" = 
     Returns:
         The configured `FastAPI` application.
 
-    Raises:
-        ValueError: If `module_views` is `None`.
     """
-    if module_views is None:
-        raise ValueError("module_views is None")
-    views = module_views  # non-optional, for the closure below
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> "AsyncGenerator[None]":
         yield
-        await views.aclose()
+        await module_views.aclose()
 
     webapp = FastAPI(
         title=module_views.module_name,
@@ -116,8 +111,8 @@ def load_app_config(config_file: pathlib.Path, version: str) -> AppConfig:
 
 def generic_main(
     default_config_file: pathlib.Path,
-    main: "Callable[[AppConfig], int] | None" = None,
-    version: str = "",
+    main: "Callable[[AppConfig], int]",
+    version: str,
 ) -> None:
     """Parse CLI args, load `config.json` into an `AppConfig`, and run `main`.
 
@@ -155,10 +150,6 @@ def generic_main(
 
     logger.info("Current time is: %s", time.asctime(time.localtime()))
     logger.info("%s acquired", config_file)
-
-    if main is None:
-        logger.error("'main' function is 'None' -- Aborting")
-        sys.exit(1)
 
     ret_val: int = main(conf)
 

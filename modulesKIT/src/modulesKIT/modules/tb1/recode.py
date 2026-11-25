@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from modulesKIT.modules.tb1 import _catalog
 
 if TYPE_CHECKING:
-    from modulesKIT.modules.tb1 import characters, monsters
+    from modulesKIT.modules.tb1._catalog import RarityCatalog
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -48,7 +48,7 @@ class RecodePair(BaseModel):
 
 
 def _derive_pairs(
-    catalog: "characters.CharacterCatalog", monster_catalog: "monsters.MonsterCatalog | None" = None
+    catalog: "RarityCatalog", monster_catalog: "RarityCatalog | None" = None
 ) -> list[RecodePair]:
     """Find every roster entry with a resolvable base and pair them up.
 
@@ -64,7 +64,7 @@ def _derive_pairs(
     """
     pairs: list[RecodePair] = []
 
-    for entry in catalog.characters:
+    for entry in catalog.entries:
         if not entry.name.endswith(_LAMBDA_SUFFIX):
             continue
 
@@ -95,8 +95,8 @@ class RecodeCatalog:
 
     def __init__(
         self,
-        catalog: "characters.CharacterCatalog",
-        monster_catalog: "monsters.MonsterCatalog | None" = None,
+        catalog: "RarityCatalog",
+        monster_catalog: "RarityCatalog | None" = None,
     ) -> None:
         """Derive every recode pair from `catalog` (and, as a fallback, `monster_catalog`).
 

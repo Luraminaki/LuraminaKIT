@@ -13,13 +13,10 @@ import logging
 import pathlib
 import random
 from array import array
-from typing import TYPE_CHECKING, ClassVar, Self
+from typing import ClassVar, Self
 
 import unidecode
 from pydantic import BaseModel, ConfigDict
-
-if TYPE_CHECKING:
-    from modulesKIT.modules.helpers.generic_config import AppConfig
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -114,28 +111,18 @@ class QuoteFile(BaseModel):
 class AnyQuotes:
     """Picks random quotes from the quote files configured for this module."""
 
-    def __init__(
-        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
-    ) -> None:
-        """Index every `*.csv` quote file in the module's data folder.
+    def __init__(self, data_dir: pathlib.Path, template: str) -> None:
+        """Index every `*.csv` quote file of the module's data folder.
 
         Args:
-            module_name: Name of this module, used to look up its config and data folder.
-            modules_config: Loaded application configuration.
-
-        Raises:
-            ValueError: If `module_name` or `modules_config` is missing.
+            data_dir: The anyquotes module's data folder.
+            template: How to render a quote: `<quote>`, `<author>` and `<source_file>`
+                are replaced (the module's `template` setting in config.json).
         """
-        if not modules_config or not module_name:
-            raise ValueError(f"{type(self).__name__} needs a module_name and a modules_config")
-
-        self.module_name: str = module_name
-        self.module_data: dict[str, str] = modules_config.modules[self.module_name].data
-
-        data_path = pathlib.Path(modules_config.directories.data_directory) / self.module_name
+        self.template: str = template
         self.files: list[QuoteFile] = [
             quote_file
-            for path in sorted(data_path.glob("*.csv", case_sensitive=False))
+            for path in sorted(data_dir.glob("*.csv", case_sensitive=False))
             if (quote_file := QuoteFile.index(path)) is not None
         ]
         self._cum_weights: list[int] = list(
@@ -152,9 +139,8 @@ class AnyQuotes:
         Returns:
             The rendered quote string.
         """
-        template: str = self.module_data.get("template", "")
         return (
-            template.replace(
+            self.template.replace(
                 "<quote>", "\n- ".join(unidecode.unidecode(data_quote.quote).split(" - "))
             )
             .replace("<author>", unidecode.unidecode(data_quote.author))

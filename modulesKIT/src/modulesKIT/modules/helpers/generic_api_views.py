@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Created on Mon Apr 21 13:47:01 2025
+"""Base class of every module's views: router, route registration and manifest.
+
+Created on Mon Apr 21 13:47:01 2025
 
 @author: Luraminaki
 """
 
 import logging
+import pathlib
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter
@@ -34,31 +37,25 @@ logger.setLevel(logging.INFO)
 class GenericViews:
     """Base class for a module's FastAPI views: owns its router and route manifest."""
 
-    def __init__(
-        self, module_name: str, modules_config: "AppConfig | None" = None, *args, **kwargs
-    ) -> None:
+    def __init__(self, module_name: str, modules_config: "AppConfig") -> None:
         """Initialize the router and register the `/url-list` manifest route.
 
         Args:
-            module_name: Name of the module, used as the router's URL prefix.
-            modules_config: Loaded application configuration. Subclasses that
-                already take this as their own kwarg should forward it here too
-                (`super().__init__(modules_config=modules_config, ...)`) so
-                `self.tokens` is populated -- otherwise it's just `{}`.
-            *args: Forwarded to subclasses.
-            **kwargs: Forwarded to subclasses.
+            module_name: Name of the module: its key in `modules_config.modules`, the
+                router's URL prefix and its data folder's name.
+            modules_config: Loaded application configuration.
         """
+        module_config = modules_config.modules[module_name]
         self.module_name: str = module_name
-        self.tokens: dict[str, str] = modules_config.tokens if modules_config else {}
-        self.module_description: str = (
-            modules_config.modules[module_name].description
-            if modules_config and module_name in modules_config.modules
-            else ""
+        self.tokens: dict[str, str] = modules_config.tokens
+        self.module_description: str = module_config.description
+        # The module's own settings (`data` in config.json) and data folder.
+        self.module_data: dict[str, str] = module_config.data
+        self.data_dir: pathlib.Path = (
+            pathlib.Path(modules_config.directories.data_directory) / module_name
         )
         self.command_help: dict[str, command_help.CommandHelpEntry] = (
             command_help.load_command_help(module_name, modules_config.directories.data_directory)
-            if modules_config
-            else {}
         )
         self._routes: list[RouteDescriptor] = []
 
@@ -166,7 +163,7 @@ class GenericViews:
                 description=final_description,
                 methods=methods,
                 query_params=final_params,
-                response_model=str(response_model) if response_model else None,
+                response_model=response_model.__name__ if response_model else None,
                 aliases=aliases or [],
                 attachment_paths=attachment_paths or [],
                 timeout=timeout,

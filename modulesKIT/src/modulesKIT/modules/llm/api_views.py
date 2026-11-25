@@ -23,17 +23,16 @@ logger.setLevel(logging.INFO)
 class LlmView(generic_api_views.GenericViews):
     """Exposes the `/chat` route backed by `llm_client.LlmClient`."""
 
-    def __init__(self, modules_config: "AppConfig | None" = None, *args, **kwargs) -> None:
-        """Load this module's completion-server settings and register `/chat`.
+    def __init__(self, module_name: str, modules_config: "AppConfig") -> None:
+        """Validate the completion-server settings and register `/chat`.
 
         Args:
+            module_name: Name of this module in `modules_config`.
             modules_config: Loaded application configuration.
-            *args: Forwarded to `GenericViews`.
-            **kwargs: Forwarded to `GenericViews`.
         """
-        super().__init__(*args, modules_config=modules_config, **kwargs)
-
-        self.client: llm_client.LlmClient = llm_client.LlmClient(self.module_name, modules_config)
+        super().__init__(module_name, modules_config)
+        settings = llm_client.LlmSettings.model_validate(self.module_data)
+        self.client: llm_client.LlmClient = llm_client.LlmClient(settings)
         self.add_route(
             "/chat",
             self.chat,
@@ -41,7 +40,7 @@ class LlmView(generic_api_views.GenericViews):
             response_model=StandardResponse[str],
             name="llm.chat",
             params=[ParamDescriptor(name="prompt", required=True)],
-            timeout=self.client.timeout,
+            timeout=self.client.timeout + llm_client.BOT_TIMEOUT_MARGIN_SECONDS,
         )
 
     @override
