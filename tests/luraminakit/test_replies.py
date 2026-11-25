@@ -102,3 +102,91 @@ def cast_session() -> "aiohttp.ClientSession":
         A placeholder typed as a session.
     """
     return object()  # pyright: ignore[reportReturnType]
+
+
+class FakeUser:
+    """A message author.
+
+    Attributes:
+        bot: Whether the author is a bot.
+        mention: How to mention them.
+    """
+
+    def __init__(self, *, bot: bool) -> None:
+        """Create an author.
+
+        Args:
+            bot: Whether the author is a bot.
+        """
+        self.bot: bool = bot
+        self.mention: str = "<@1>"
+        self.name: str = "someone"
+
+
+class FakeMessage:
+    """An incoming message, sent to a `FakeChannel`."""
+
+    def __init__(self, content: str, *, from_bot: bool = False) -> None:
+        """Create a message.
+
+        Args:
+            content: Message text.
+            from_bot: Whether a bot wrote it.
+        """
+        self.content: str = content
+        self.author: FakeUser = FakeUser(bot=from_bot)
+        self.channel: FakeChannel = FakeChannel()
+        self.guild: None = None
+        self.attachments: list[object] = []
+
+
+@pytest.fixture
+def connected_client(client: DiscordClient, monkeypatch: pytest.MonkeyPatch) -> DiscordClient:
+    """Make the client look logged in, with one known command.
+
+    Args:
+        client: The client.
+        monkeypatch: Gives it a user.
+
+    Returns:
+        The client.
+    """
+    monkeypatch.setattr(DiscordClient, "user", property(lambda _self: FakeUser(bot=True)))
+    client.commands = {
+        "tb1.char": CommandEntry(
+            name="tb1.char",
+            port=8002,
+            path="/api/tb1/char",
+            module_name="tb1",
+            module_description="",
+            category_help={},
+        )
+    }
+    return client
+
+
+@pytest.mark.parametrize(
+    ("content", "replies"),
+    [
+        ("!tb1.chr", ["Unknown command `!tb1.chr` -- did you mean `!tb1.char`?"]),
+        ("!play some music", []),  # another bot's command: no close match, no reply
+    ],
+)
+async def test_unknown_command_gets_a_reply_only_when_one_is_close(
+    connected_client: DiscordClient, content: str, replies: list[str]
+) -> None:
+    """A typo gets a suggestion; a command meant for another bot gets silence."""
+    message = FakeMessage(content)
+
+    await connected_client.on_message(message)  # pyright: ignore[reportArgumentType]
+
+    assert [text for text, _ in message.channel.sent] == replies
+
+
+async def test_messages_from_bots_are_ignored(connected_client: DiscordClient) -> None:
+    """Another bot's message never gets a reply, even a near-miss command."""
+    message = FakeMessage("!tb1.chr", from_bot=True)
+
+    await connected_client.on_message(message)  # pyright: ignore[reportArgumentType]
+
+    assert message.channel.sent == []

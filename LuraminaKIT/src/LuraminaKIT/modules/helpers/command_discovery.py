@@ -64,15 +64,21 @@ def parse_command(content: str, prefix: str) -> tuple[str, list[str]] | None:
         prefix: The bot's command prefix (e.g. `"!"`).
 
     Returns:
-        `(command_name, command_args)`, or `None` if `content` doesn't start with `prefix`.
+        `(command_name, command_args)`, lowercased name and whitespace-split arguments
+        (spaces, tabs, newlines alike); `None` if `content` doesn't start with
+        `prefix` immediately followed by a name (`!`, `! tb1`, `!!!` aren't commands).
     """
     if not content.startswith(prefix):
         return None
 
-    message_parts = content[len(prefix) :].split(" ", maxsplit=1)
-    command_name = message_parts[0]
-    command_args = message_parts[1].split() if len(message_parts) > 1 else []
-    return command_name, command_args
+    rest = content[len(prefix) :]
+    if not rest or rest[0].isspace():
+        return None
+
+    command_name, *command_args = rest.split()
+    if not command_name.strip(prefix):
+        return None
+    return command_name.lower(), command_args
 
 
 def build_commands(port: int, manifest: "ModuleManifest") -> dict[str, CommandEntry]:
@@ -114,3 +120,32 @@ def build_commands(port: int, manifest: "ModuleManifest") -> dict[str, CommandEn
             commands[key] = entry
 
     return commands
+
+
+def merge_module_commands(
+    module_commands: "list[dict[str, CommandEntry]]",
+) -> dict[str, CommandEntry]:
+    """Merge several modules' command maps, the first module claiming a name keeping it.
+
+    A blind `dict.update()` would let a later module silently shadow an earlier one's
+    command/alias; the collision is logged and the first registration kept instead.
+
+    Args:
+        module_commands: Each module's map, in configuration order.
+
+    Returns:
+        The merged command-name -> `CommandEntry` map.
+    """
+    merged: dict[str, CommandEntry] = {}
+    for commands in module_commands:
+        for name, entry in commands.items():
+            if name in merged:
+                logger.warning(
+                    "Module %s: command/alias %r is already registered by %s -- skipped",
+                    entry.module_name,
+                    name,
+                    merged[name].module_name,
+                )
+                continue
+            merged[name] = entry
+    return merged

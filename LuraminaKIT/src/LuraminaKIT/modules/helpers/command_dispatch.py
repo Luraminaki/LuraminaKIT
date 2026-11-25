@@ -6,6 +6,7 @@ Kept separate from Discord API glue -- see `LuraminaKIT/HOWTO.md`. Command disco
 rendering in `status_embed.py`.
 """
 
+import asyncio
 import logging
 import urllib.parse
 from typing import TYPE_CHECKING
@@ -117,12 +118,11 @@ async def fetch_attachments(
         single failed fetch is logged (by `req_mngr.request_bytes`) and skipped
         rather than failing the whole batch.
     """
-    results: list[tuple[bytes, str]] = []
-
-    for attachment_path in command.attachment_paths:
-        api_route = f"{base_route}:{command.port}/api/{command.module_name}{attachment_path}"
-        fetched = await req_mngr.request_bytes(session, api_route, timeout=command.timeout)
-        if fetched is not None:
-            results.append(fetched)
-
-    return results
+    module_route = f"{base_route}:{command.port}/api/{command.module_name}"
+    fetched = await asyncio.gather(
+        *(
+            req_mngr.request_bytes(session, f"{module_route}{path}", timeout=command.timeout)
+            for path in command.attachment_paths
+        )
+    )
+    return [result for result in fetched if result is not None]

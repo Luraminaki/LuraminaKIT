@@ -77,6 +77,7 @@ typeCheckingMode = "recommended"
 reportAny = "none"
 reportExplicitAny = "none"
 reportMissingTypeArgument = "none"
+reportMissingTypeStubs = "none"  # py-cpuinfo and nvidia-ml-py ship no stubs
 reportUnknownArgumentType = "none"
 reportUnknownMemberType = "none"
 reportUnknownParameterType = "none"

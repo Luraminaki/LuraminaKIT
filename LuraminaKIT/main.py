@@ -58,7 +58,9 @@ def main(config: "Settings") -> None:
     )
     intents.members = True  # enumerate/track guild members: future server-management commands
     client = DiscordClient(intents=intents, custom_config=config)
-    client.run(config.discord_token)
+    # log_handler=None: logging is already configured by the launcher; discord.py would
+    # add its own handler and every discord.* line would print twice.
+    client.run(config.discord_token, log_handler=None)
 
 
 if __name__ == "__main__":

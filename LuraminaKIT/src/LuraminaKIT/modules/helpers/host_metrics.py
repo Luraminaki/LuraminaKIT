@@ -13,11 +13,15 @@ line whose value came back `None`/empty, rather than printing "N/A".
 
 import functools
 import logging
+from typing import TYPE_CHECKING, Any
 
 import cpuinfo
 import psutil
 import pynvml
 from pydantic import BaseModel
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -54,8 +58,9 @@ class GpuMetrics(BaseModel):
 
 
 class HardwareInfo(BaseModel):
-    """Static host hardware capabilities -- collected once and cached, since none
-    of this changes for the life of the process.
+    """Static host hardware capabilities.
+
+    Collected once and cached, since none of this changes for the life of the process.
 
     Attributes:
         cpu_brand: The CPU's marketing name (e.g. "AMD Ryzen 9 5950X 16-Core
@@ -118,52 +123,81 @@ def prime_cpu_load() -> None:
     _ = psutil.cpu_percent(interval=None)
 
 
-def cpu_load_percent() -> float:
-    """Percent CPU utilization since the last call (or since `prime_cpu_load()`).
+def _sensor_average(readings: "dict[str, list[Any]]", keys: "tuple[str, ...]") -> float | None:
+    """Average the temperature entries of the first sensor key present.
+
+    Args:
+        readings: `psutil.sensors_temperatures()` output.
+        keys: Sensor keys to try, in order.
 
     Returns:
-        A single float across all cores, 0-100.
+        The average reading, or `None` if none of `keys` has entries.
     """
-    return psutil.cpu_percent(interval=None)
-
-
-def cpu_temp_celsius() -> float | None:
-    """Average CPU package/core temperature.
-
-    Returns:
-        The average across whatever sensor entries matched, or `None` if
-        `psutil` doesn't support sensor readings on this OS (e.g. Windows) or
-        none of the known sensor keys were present.
-    """
-    sensors_fn = getattr(psutil, "sensors_temperatures", None)
-    if sensors_fn is None:
-        return None
-
-    readings = sensors_fn()
-    for key in _CPU_TEMP_SENSOR_KEYS:
+    for key in keys:
         entries = readings.get(key)
         if entries:
             return sum(entry.current for entry in entries) / len(entries)
-
     return None
 
 
-def amd_gpu_temp_celsius() -> float | None:
-    """Average AMD GPU temperature, via the same hwmon mechanism as `cpu_temp_celsius`.
+def _temperature_readings() -> "dict[str, list[Any]]":
+    """Read every hwmon temperature sensor once.
 
     Returns:
-        The average across whatever `amdgpu` sensor entries matched, or
-        `None` on any OS other than Linux, or if no AMD GPU is present.
+        Sensor key -> entries; `{}` where `psutil` has no sensor support (Windows).
     """
     sensors_fn = getattr(psutil, "sensors_temperatures", None)
-    if sensors_fn is None:
+    return sensors_fn() if sensors_fn is not None else {}
+
+
+def _nvml_read[T](read: "Callable[[], T]", what: str, gpu_name: str) -> T | None:
+    """Run one NVML reading, `None` if this GPU doesn't support it.
+
+    Args:
+        read: The reading.
+        what: What is read, for the debug log.
+        gpu_name: The GPU, for the debug log.
+
+    Returns:
+        The reading, or `None` if NVML refused it.
+    """
+    try:
+        return read()
+    except pynvml.NVMLError as err:
+        logger.debug("NVML %s read failed for %s -- %r", what, gpu_name, err)
         return None
 
-    entries = sensors_fn().get(_AMD_GPU_TEMP_SENSOR_KEY)
-    if not entries:
-        return None
 
-    return sum(entry.current for entry in entries) / len(entries)
+def _gpu_metrics(index: int) -> GpuMetrics:
+    """Read one Nvidia GPU (NVML must be initialized).
+
+    Args:
+        index: NVML device index.
+
+    Returns:
+        Its readings; each one `None` if unsupported.
+    """
+    handle = pynvml.nvmlDeviceGetHandleByIndex(index)
+    raw_name = pynvml.nvmlDeviceGetName(handle)
+    name = raw_name.decode() if isinstance(raw_name, bytes) else str(raw_name)
+    # `int(...)` isn't a no-op cast: pynvml's `_PrintableStructure` transcodes fields
+    # for printing, so basedpyright sees `.used`/`.total` as `bytes | str`.
+    memory = _nvml_read(lambda: pynvml.nvmlDeviceGetMemoryInfo(handle), "memory", name)
+    return GpuMetrics(
+        name=name,
+        temp_celsius=_nvml_read(
+            lambda: float(pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU)),
+            "temperature",
+            name,
+        ),
+        power_watts=_nvml_read(
+            lambda: pynvml.nvmlDeviceGetPowerUsage(handle) / 1000,
+            "power",
+            name,  # mW -> W
+        ),
+        vram_used_mb=int(memory.used) / 2**20 if memory is not None else None,
+        vram_total_mb=int(memory.total) / 2**20 if memory is not None else None,
+    )
 
 
 def nvidia_gpu_metrics() -> list[GpuMetrics]:
@@ -181,54 +215,43 @@ def nvidia_gpu_metrics() -> list[GpuMetrics]:
         return []
 
     try:
-        metrics: list[GpuMetrics] = []
-
-        for index in range(pynvml.nvmlDeviceGetCount()):
-            handle = pynvml.nvmlDeviceGetHandleByIndex(index)
-            name = pynvml.nvmlDeviceGetName(handle)
-            if isinstance(name, bytes):
-                name = name.decode()
-
-            temp: float | None
-            try:
-                temp = float(pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU))
-            except pynvml.NVMLError as err:
-                logger.debug("NVML temperature read failed for %s -- %r", name, err)
-                temp = None
-
-            power: float | None
-            try:
-                power = pynvml.nvmlDeviceGetPowerUsage(handle) / 1000  # mW -> W
-            except pynvml.NVMLError as err:
-                logger.debug("NVML power read failed for %s -- %r", name, err)
-                power = None
-
-            vram_used: float | None
-            vram_total: float | None
-            try:
-                mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
-                # `int(...)` isn't a no-op cast here -- pynvml's `_PrintableStructure`
-                # overrides `__getattribute__` to transcode any `bytes` field to `str`
-                # for nicer __str__ output, which throws basedpyright's inference off
-                # (`.used`/`.total` come back a `bytes | str` union instead of the
-                # `c_ulonglong` -> `int` they actually are at runtime).
-                vram_used = int(mem_info.used) / (1024 * 1024)
-                vram_total = int(mem_info.total) / (1024 * 1024)
-            except pynvml.NVMLError as err:
-                logger.debug("NVML memory read failed for %s -- %r", name, err)
-                vram_used = None
-                vram_total = None
-
-            metrics.append(
-                GpuMetrics(
-                    name=name,
-                    temp_celsius=temp,
-                    power_watts=power,
-                    vram_used_mb=vram_used,
-                    vram_total_mb=vram_total,
-                )
-            )
-
-        return metrics
+        return [_gpu_metrics(index) for index in range(pynvml.nvmlDeviceGetCount())]
     finally:
         pynvml.nvmlShutdown()
+
+
+class HostSnapshot(BaseModel):
+    """Everything `/status` shows about the host and the bot process, read at one time.
+
+    Attributes:
+        hardware: Static hardware capabilities.
+        memory_mb: The bot process's own resident memory, in MiB.
+        cpu_percent: Host-wide CPU utilization since the previous snapshot, 0-100.
+        cpu_temp_celsius: Average CPU temperature, `None` if unavailable.
+        amd_gpu_temp_celsius: Average AMD GPU temperature, `None` if unavailable.
+        gpus: One entry per Nvidia GPU, `[]` if none.
+    """
+
+    hardware: HardwareInfo
+    memory_mb: float
+    cpu_percent: float
+    cpu_temp_celsius: float | None = None
+    amd_gpu_temp_celsius: float | None = None
+    gpus: list[GpuMetrics] = []
+
+
+def collect_snapshot() -> HostSnapshot:
+    """Read every `/status` metric. Blocking (sensors, NVML): run it in a thread.
+
+    Returns:
+        The snapshot; unavailable readings are `None`/empty, never an error.
+    """
+    temperatures = _temperature_readings()
+    return HostSnapshot(
+        hardware=static_hardware_info(),
+        memory_mb=psutil.Process().memory_info().rss / 2**20,
+        cpu_percent=psutil.cpu_percent(interval=None),
+        cpu_temp_celsius=_sensor_average(temperatures, _CPU_TEMP_SENSOR_KEYS),
+        amd_gpu_temp_celsius=_sensor_average(temperatures, (_AMD_GPU_TEMP_SENSOR_KEY,)),
+        gpus=nvidia_gpu_metrics(),
+    )
