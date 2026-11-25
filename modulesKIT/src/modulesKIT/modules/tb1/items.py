@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TB1 item catalog lookup, loaded from `data/tb1/items.json`.
 
-Built by parsing the wiki's own "Items" hub page (terrabattle.fandom.com/wiki/Items)
+Built by parsing the wiki's own "Items" hub page (terrabattle.wiki.gg/wiki/Items)
 directly -- that page already lists every item as a real wiki link grouped under
 16 category headings (Tickets, Power-up items, Candy items, ..., Event items), so
 no per-item page visits were needed, just extracting that page's own link

@@ -79,3 +79,15 @@ def test_shipped_names_hold_no_html_entities() -> None:
     for catalog_file in ("characters", "monsters", "items", "buddy"):
         names = json.loads((TB1_DATA / f"{catalog_file}.json").read_text(encoding="utf-8"))
         assert [name for name in names if "&#" in name or "&amp;" in name] == []
+
+
+def test_shipped_data_links_to_the_current_wiki() -> None:
+    """The wiki moved from Fandom to wiki.gg: no link may point to the old hosts."""
+    old_hosts = ("terrabattle.fandom.com", "terrabattle.wikia.com", "static.wikia.nocookie.net")
+    stale = [
+        path.name
+        for path in TB1_DATA.glob("*.json")
+        if any(host in path.read_text(encoding="utf-8") for host in old_hosts)
+    ]
+
+    assert stale == []

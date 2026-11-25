@@ -10,7 +10,7 @@ It's still a "work in progress" as of now... And there is a lot of room for impr
 
 ## THIRD-PARTY CONTENT
 
-The `tb1` module (in `modulesKIT`) surfaces game data, wiki links, and images sourced from the [Terra Battle Wiki](https://terrabattle.fandom.com) and the game itself. This is an unofficial, non-commercial fan project — that content remains the property of its respective owners (Mistwalker/GungHo, and the wiki's own contributors, credited where used). If you're a rights holder and want something removed, open an issue and it'll come down.
+The `tb1` module (in `modulesKIT`) surfaces game data, wiki links, and images sourced from the [Terra Battle Wiki](https://terrabattle.wiki.gg) and the game itself. This is an unofficial, non-commercial fan project — that content remains the property of its respective owners (Mistwalker/GungHo, and the wiki's own contributors, credited where used). If you're a rights holder and want something removed, open an issue and it'll come down.
 
 ## HOW THE PIECES FIT TOGETHER
 
