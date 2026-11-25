@@ -3,12 +3,11 @@
 
 `vh` and `arachnobot` were ported from hisobot's `vh.js`/`arachnobot.js` (both
 Discord Rich Embeds with no dynamic data -- hardcoded title/link/image, so there
-was no scheduling to port, only the content itself). Every other entry, including
-`dosa`, has no hisobot precedent: `pact.json` and `tb1roll.js`'s own usage
-examples treat "Death of Shay and Arionne" as a first-class special pact alongside
-`vh`/`arachnobot`, but hisobot never shipped a matching info command for it, and a
-wider wiki audit turned up the rest. Content for all of these is sourced directly
-from the Terra Battle Wiki.
+was no scheduling to port, only the content itself). Every other entry has no
+hisobot precedent: a wider wiki audit turned them up. "Death of Shay and Arionne",
+the third special pact in `pact.json`, deliberately has no info card (see
+`modulesKIT/docs/tb1.md`). Content for all of these is sourced directly from the
+Terra Battle Wiki.
 
 Kept as a JSON data file rather than a hardcoded dict because there are dozens of
 entries -- matches this repo's existing convention of data living in `data/` and
@@ -27,7 +26,6 @@ if TYPE_CHECKING:
     import pathlib
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class EventInfo(BaseModel):

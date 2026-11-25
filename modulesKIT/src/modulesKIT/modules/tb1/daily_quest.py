@@ -15,7 +15,6 @@ from datetime import UTC, date, datetime, timedelta
 from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 DAILY_EPOCH = date(2015, 1, 1)
 ROTATION_LENGTH = 41

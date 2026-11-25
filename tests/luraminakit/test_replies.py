@@ -36,8 +36,8 @@ class FakeChannel:
         self.sent.append((content, files))
 
 
-@pytest.fixture
-def client() -> DiscordClient:
+@pytest.fixture(name="client")
+def fixture_client() -> DiscordClient:
     """Build a bot client that never connects.
 
     Returns:
@@ -74,7 +74,7 @@ async def test_empty_reply_sends_attachments_alone(client: DiscordClient) -> Non
     channel = FakeChannel()
     files = [discord.File(io.BytesIO(b"png"), filename="chart.png")]
 
-    await client._send(channel, "", files=files)  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    await client._send(channel, "", files=files)  # pyright: ignore[reportPrivateUsage, reportArgumentType]  # pylint: disable=protected-access
 
     assert channel.sent == [(None, files)]
 
@@ -83,7 +83,7 @@ async def test_empty_reply_without_attachment_sends_nothing(client: DiscordClien
     """No text and no attachment: nothing is sent (Discord would reject it)."""
     channel = FakeChannel()
 
-    await client._send(channel, "  ")  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    await client._send(channel, "  ")  # pyright: ignore[reportPrivateUsage, reportArgumentType]  # pylint: disable=protected-access
 
     assert channel.sent == []
 
@@ -140,8 +140,10 @@ class FakeMessage:
         self.attachments: list[object] = []
 
 
-@pytest.fixture
-def connected_client(client: DiscordClient, monkeypatch: pytest.MonkeyPatch) -> DiscordClient:
+@pytest.fixture(name="connected_client")
+def fixture_connected_client(
+    client: DiscordClient, monkeypatch: pytest.MonkeyPatch
+) -> DiscordClient:
     """Make the client look logged in, with one known command.
 
     Args:

@@ -17,7 +17,6 @@ if TYPE_CHECKING:
     from modulesKIT.modules.helpers.generic_config import AppConfig
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class QuotesView(generic_api_views.GenericViews):
@@ -54,8 +53,8 @@ class QuotesView(generic_api_views.GenericViews):
             if not (res := self.aq.get_random_quote_from_csv()):
                 return StandardResponse[str].fail("No quote file available")
 
-        except Exception as err:
-            logger.error("%r", err)
-            return StandardResponse[str].fail(repr(err))
+        except (OSError, ValueError) as err:  # file gone or unreadable, invalid row
+            logger.error("Can't read a quote -- %s", err)
+            return StandardResponse[str].fail("Can't read a quote right now.")
 
         return StandardResponse[str].ok(res)

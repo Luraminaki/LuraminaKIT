@@ -6,7 +6,6 @@ Created on Sun Apr 13 12:05:32 2025
 @author: Luraminaki
 """
 
-import argparse
 import logging
 import pathlib
 import sys
@@ -17,7 +16,7 @@ from typing import TYPE_CHECKING
 import discord
 
 import LuraminaKIT
-from contractsKIT import configure_launcher_logging
+from contractsKIT import configure_launcher_logging, load_launcher_config
 from LuraminaKIT.modules.clients.discord_client import DiscordClient
 from LuraminaKIT.modules.helpers.settings import (
     load_config_file,
@@ -32,7 +31,6 @@ if TYPE_CHECKING:
     )
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 # Names derived from the package itself, never retyped by hand (the lock file was
@@ -72,29 +70,9 @@ if __name__ == "__main__":
 
     load_env_variables(SCRIPT_DIR / ".env")
 
-    parser = argparse.ArgumentParser()
-    _ = parser.add_argument(
-        "-c", "--configuration", help="Configuration file location", required=False
+    conf = load_launcher_config(
+        SCRIPT_DIR / "config.json", lambda path: load_valid_config(load_config_file(path)), logger
     )
-    args = vars(parser.parse_args())
-
-    config_file = args.get("configuration", None)
-    config_file = (
-        pathlib.Path(config_file) if config_file is not None else SCRIPT_DIR / "config.json"
-    )
-
-    if not config_file.is_file():
-        logger.error("%s does not exist -- Aborting", config_file)
-        sys.exit(1)
-
-    try:
-        conf: "Settings" = load_valid_config(load_config_file(config_file))
-    except Exception as err:
-        logger.error("Loading %s failed -- %r", config_file, err)
-        sys.exit(1)
-
-    logger.info("Current time is: %s", time.asctime(time.localtime()))
-    logger.info("%s acquired", config_file)
     crash = False
 
     lock_dir = SCRIPT_DIR / "logs"
@@ -103,9 +81,10 @@ if __name__ == "__main__":
     try:
         with SingleInstanceLock(lock_dir / LOCK_FILE_NAME):
             main(config=conf)
-    except Exception as err:
+    # Top-level crash handler: whatever failed, log it and exit with code 1.
+    except Exception:  # pylint: disable=broad-exception-caught
         crash = True
-        logger.error("App crashed at %s -- %r", time.asctime(time.localtime()), err)
+        logger.exception("App crashed at %s", time.asctime(time.localtime()))
 
     m_tac = time.perf_counter() - m_tic
     logger.info("Elapsed time: %s", round(m_tac, 3))

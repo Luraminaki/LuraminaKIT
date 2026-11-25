@@ -21,8 +21,8 @@ MODULES: list[tuple[str, "type[GenericViews]"]] = [
 ]
 
 
-@pytest.fixture(scope="module")
-def tb1(app_config: "AppConfig") -> TestClient:
+@pytest.fixture(scope="module", name="tb1")
+def fixture_tb1(app_config: "AppConfig") -> TestClient:
     """Serve the tb1 module.
 
     Args:
@@ -54,7 +54,7 @@ def test_llm_session_is_closed_on_shutdown(app_config: "AppConfig") -> None:
     """The completion server's HTTP session is closed when the app stops."""
     view = LlmView(module_name="llm", modules_config=app_config)
     with TestClient(generic_create_app(app_config, view)) as client:
-        session = client.portal.call(view.client._get_session)  # pyright: ignore[reportPrivateUsage, reportOptionalMemberAccess]
+        session = client.portal.call(view.client._get_session)  # pyright: ignore[reportPrivateUsage, reportOptionalMemberAccess]  # pylint: disable=protected-access
 
     assert session.closed
 

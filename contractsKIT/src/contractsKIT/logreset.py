@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""@description: Helper function to reset logging configuration. This can be useful in case of multiple processes or modules that configure logging differently, to avoid conflicts and ensure a consistent logging configuration across the project.
+"""Reset the logging configuration (root handlers and filters).
+
+Useful when several processes or modules configure logging differently: resetting
+first gives every launcher the same, consistent configuration.
 
 Created on Tue Apr 14 14:52:00 2026
 

@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     import pathlib
 
 if sys.platform == "win32":
-    import msvcrt
+    import msvcrt  # pylint: disable=import-error  # Windows-only module
 
     def _lock_exclusively(file: IO[str]) -> None:
         """Lock the file's first byte without waiting (`OSError` if it's held).
@@ -50,7 +50,6 @@ else:
 
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 def _try_lock(file: IO[str]) -> bool:

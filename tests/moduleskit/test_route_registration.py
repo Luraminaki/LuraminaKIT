@@ -20,8 +20,8 @@ async def endpoint() -> StandardResponse[str]:
     return StandardResponse[str].ok("")
 
 
-@pytest.fixture
-def views(app_config: "AppConfig") -> GenericViews:
+@pytest.fixture(name="views")
+def fixture_views(app_config: "AppConfig") -> GenericViews:
     """Build bare views for the tb1 module.
 
     Args:

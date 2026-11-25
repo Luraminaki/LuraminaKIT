@@ -19,7 +19,6 @@ import unidecode
 from pydantic import BaseModel, ConfigDict
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 # The quote files use `;` as a plain separator: `"` inside a field is a literal
 # quotation mark (`"Selection" is important...`), not CSV quoting, so rows are split

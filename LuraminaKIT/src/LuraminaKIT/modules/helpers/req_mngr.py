@@ -20,7 +20,6 @@ import pydantic
 from contractsKIT import StandardResponse
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 DEFAULT_TIMEOUT_SECONDS = 5.0
 

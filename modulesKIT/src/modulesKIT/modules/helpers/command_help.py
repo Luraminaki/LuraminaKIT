@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Optional per-command help text, loaded from a module's own
-`data/<module>/command_help.json` if present.
+"""Optional per-command help text, from a module's own `data/<module>/command_help.json`.
 
 Lets a command's description and per-parameter hints be edited without
 touching source code -- `GenericViews.add_route` merges a matching entry's
@@ -18,7 +17,6 @@ import pathlib
 from pydantic import BaseModel, TypeAdapter
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class CommandHelpEntry(BaseModel):
@@ -60,6 +58,6 @@ def load_command_help(module_name: str, data_directory: str) -> dict[str, Comman
 
     try:
         return _COMMAND_HELP_ADAPTER.validate_json(path.read_text(encoding="utf-8"))
-    except Exception as err:
-        logger.error("Failed to load %s -- %r", path, err)
+    except (OSError, ValueError) as err:  # unreadable, or invalid JSON / shape
+        logger.error("Failed to load %s -- %s", path, err)
         return {}

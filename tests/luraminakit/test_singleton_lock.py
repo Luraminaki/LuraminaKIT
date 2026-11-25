@@ -18,8 +18,12 @@ def test_second_instance_is_refused_while_the_first_runs(
 ) -> None:
     """A second lock on the same file exits, naming the holder's PID."""
     path = tmp_path / "bot.lock"
-    with SingleInstanceLock(path), pytest.raises(SystemExit) as exit_info:
-        _ = SingleInstanceLock(path).__enter__()
+    with (
+        SingleInstanceLock(path),
+        pytest.raises(SystemExit) as exit_info,
+        SingleInstanceLock(path),
+    ):
+        pass
 
     assert exit_info.value.code == 1
     assert str(os.getpid()) in caplog.text

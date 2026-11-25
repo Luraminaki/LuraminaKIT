@@ -36,7 +36,6 @@ if TYPE_CHECKING:
     from LuraminaKIT.modules.helpers.settings import ModuleEntry
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 ACTIVITY_REFRESH_SECONDS = 3600
 

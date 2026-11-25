@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 def _match_params(

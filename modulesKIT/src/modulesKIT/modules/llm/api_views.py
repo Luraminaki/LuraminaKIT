@@ -17,7 +17,6 @@ if TYPE_CHECKING:
     from modulesKIT.modules.helpers.generic_config import AppConfig
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class LlmView(generic_api_views.GenericViews):
@@ -73,8 +72,13 @@ class LlmView(generic_api_views.GenericViews):
         except aiohttp.ClientError as err:
             logger.error("Completion server request failed -- %r", err)
             return StandardResponse[str].fail(f"Completion server request failed: {err!r}")
-        except Exception as err:
-            logger.error("%r", err)
-            return StandardResponse[str].fail(repr(err))
+        except TimeoutError:
+            logger.error("Completion server gave no reply within %ss", self.client.timeout)
+            return StandardResponse[str].fail(
+                f"The completion server gave no reply within {self.client.timeout:g}s."
+            )
+        except ValueError as err:  # unparsable reply, or one without content
+            logger.error("Unusable completion reply -- %s", err)
+            return StandardResponse[str].fail("The completion server sent an unusable reply.")
 
         return StandardResponse[str].ok(reply)

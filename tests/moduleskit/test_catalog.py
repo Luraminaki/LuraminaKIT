@@ -47,6 +47,18 @@ class Catalog(NameIndexedCatalog[Entry]):
         """
         return f"card:{entry.name}"
 
+    @override
+    def render_listing(self, query: str) -> str | None:
+        """List nothing: this catalog has no axis.
+
+        Args:
+            query: Ignored.
+
+        Returns:
+            Always `None`.
+        """
+        del query
+
 
 @pytest.mark.parametrize(
     ("text", "key"),

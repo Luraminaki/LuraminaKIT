@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""TB1 recode (base -> Λ awakened form) pairs, derived from already-loaded
-`characters.CharacterCatalog`/`monsters.MonsterCatalog` -- no separate data file.
+"""TB1 recode (base -> Λ awakened form) pairs (`!tb1.recode`).
+
+Derived from the already-loaded character and monster rosters -- no separate data file.
 
 A recoded Λ form is always named `"<base name> Λ"` (confirmed against
 `chrdb_full.json`'s `rebirth_from`/`ancestor` fields, which link a Λ entry back
@@ -8,9 +9,10 @@ to its base by ID -- but since both ends of that link are already present as
 plain names in one roster or the other, deriving pairs by name is simpler and
 avoids needing chr_id at all). Its base is usually another character, but the
 wiki's own Monsters page notes "Recoded monsters turn into Adventurers" -- e.g.
-`Lich Λ`/`Marilith Λ`/`Seiryu Λ` are characters whose base form is a monster --
+`Lich Λ`/`Marilith Λ` are characters whose base form is a monster --
 so a Λ form with no match in the character roster falls back to the monster
-roster before being treated as unresolved.
+roster. A few Λ forms have their base in neither roster (bosses such as `Suoh` or
+`Seiryu` aren't catalogued): they are left out, and listed once at startup.
 
 @author: Luraminaki
 """
@@ -26,7 +28,6 @@ if TYPE_CHECKING:
     from modulesKIT.modules.tb1._catalog import RarityCatalog
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 _LAMBDA_SUFFIX = f" {_catalog.LAMBDA}"
 
@@ -63,6 +64,7 @@ def _derive_pairs(
         Recode pairs, sorted by base name.
     """
     pairs: list[RecodePair] = []
+    unresolved: list[str] = []
 
     for entry in catalog.entries:
         if not entry.name.endswith(_LAMBDA_SUFFIX):
@@ -73,9 +75,7 @@ def _derive_pairs(
         if base_entry is None and monster_catalog is not None:
             base_entry = monster_catalog.find(base_name)
         if base_entry is None:
-            logger.warning(
-                "Recode form %r has no matching base entry in either roster -- skipped", entry.name
-            )
+            unresolved.append(entry.name)
             continue
 
         pairs.append(
@@ -87,6 +87,8 @@ def _derive_pairs(
             )
         )
 
+    if unresolved:
+        logger.info("%d recode form(s) without a catalogued base: %s", len(unresolved), unresolved)
     return sorted(pairs, key=lambda pair: pair.base.casefold())
 
 

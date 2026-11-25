@@ -6,7 +6,6 @@ Created on Mon Apr 21 13:47:01 2025
 @author: Luraminaki
 """
 
-import argparse
 import contextlib
 import json
 import logging
@@ -20,7 +19,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from contractsKIT import configure_launcher_logging
+from contractsKIT import configure_launcher_logging, load_launcher_config
 from modulesKIT.modules.helpers.generic_config import AppConfig
 
 if TYPE_CHECKING:
@@ -29,7 +28,6 @@ if TYPE_CHECKING:
     from modulesKIT.modules.helpers.generic_api_views import GenericViews
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 def generic_create_app(config: "AppConfig", module_views: "GenericViews") -> FastAPI:
@@ -70,7 +68,8 @@ def generic_create_app(config: "AppConfig", module_views: "GenericViews") -> Fas
         allow_headers=["*"],
     )
 
-    # MUST be in that specific order, else it doesn't work
+    # `include_router` copies the router's routes at call time: every route must be
+    # registered (the views' `add_route` calls) before this line.
     webapp.include_router(module_views.api_router)
 
     return webapp
@@ -129,27 +128,9 @@ def generic_main(
     """
     m_tic = time.perf_counter()
 
-    parser = argparse.ArgumentParser()
-    _ = parser.add_argument(
-        "-c", "--configuration", help="Configuration file location", required=False
+    conf = load_launcher_config(
+        default_config_file, lambda path: load_app_config(path, version), logger
     )
-    args = vars(parser.parse_args())
-
-    config_file = args.get("configuration", None)
-    config_file = pathlib.Path(config_file) if config_file is not None else default_config_file
-
-    if not config_file.is_file():
-        logger.error("%s does not exist -- Aborting", config_file)
-        sys.exit(1)
-
-    try:
-        conf = load_app_config(config_file, version)
-    except Exception as err:
-        logger.error("Loading %s failed -- %r", config_file, err)
-        sys.exit(1)
-
-    logger.info("Current time is: %s", time.asctime(time.localtime()))
-    logger.info("%s acquired", config_file)
 
     ret_val: int = main(conf)
 
@@ -189,7 +170,6 @@ def generic_launcher(script_file: str, view_class: type["GenericViews"]) -> None
     app_version = pkg_version("modulesKIT")
 
     launcher_logger = logging.getLogger(app_name)
-    launcher_logger.setLevel(logging.INFO)
 
     def create_app(config: AppConfig, name: str) -> FastAPI:
         return generic_create_app(config, view_class(module_name=name, modules_config=config))
@@ -215,8 +195,9 @@ def generic_launcher(script_file: str, view_class: type["GenericViews"]) -> None
             )
             return 1
 
-        except Exception as err:
-            launcher_logger.error("App crashed at %s -- %r", time.asctime(time.localtime()), err)
+        # Top-level crash handler: whatever failed, log it and exit with code 1.
+        except Exception:  # pylint: disable=broad-exception-caught
+            launcher_logger.exception("App crashed at %s", time.asctime(time.localtime()))
             return 1
 
     configure_launcher_logging(launcher_logger, str(script_dir / "logs" / script_path.stem))

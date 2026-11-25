@@ -2,14 +2,11 @@
 """Standard response envelope shared by every modulesKIT module and consumed by LuraminaKIT."""
 
 import enum
-from typing import Generic, TypeVar
 
 from pydantic import BaseModel
 
-T = TypeVar("T")
 
-
-class StatusFunction(str, enum.Enum):
+class StatusFunction(enum.StrEnum):
     """Outcome of a modulesKIT API call, shared across every module and LuraminaKIT."""
 
     SUCCESS = "SUCCESS"
@@ -20,7 +17,7 @@ class StatusFunction(str, enum.Enum):
     WARNING = "WARNING"
 
 
-class StandardResponse(BaseModel, Generic[T]):
+class StandardResponse[T](BaseModel):
     """Standard envelope every modulesKIT route returns and LuraminaKIT parses.
 
     Attributes:

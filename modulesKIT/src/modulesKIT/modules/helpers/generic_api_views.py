@@ -10,6 +10,7 @@ import logging
 import pathlib
 from typing import TYPE_CHECKING
 
+import pydantic
 from fastapi import APIRouter
 
 from contractsKIT import (
@@ -31,7 +32,6 @@ if TYPE_CHECKING:
     from modulesKIT.modules.helpers.generic_config import AppConfig
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class GenericViews:
@@ -63,7 +63,7 @@ class GenericViews:
         self.api_router: APIRouter = APIRouter(prefix=f"/api/{module_name}", tags=["API"])
         self.api_router.add_api_route("/url-list", self.get_all_urls, methods=["GET"])
 
-    def add_route(
+    def add_route(  # pylint: disable=too-many-arguments  # declarative, keyword-only options
         self,
         path: str,
         endpoint: "Callable[..., object]",
@@ -225,8 +225,8 @@ class GenericViews:
                 routes=self._routes,
                 category_help=category_help,
             )
-        except Exception as err:
-            logger.error("%r", err)
-            return StandardResponse[ModuleManifest].fail(repr(err))
+        except pydantic.ValidationError as err:
+            logger.error("Invalid manifest -- %s", err)
+            return StandardResponse[ModuleManifest].fail(f"invalid manifest: {err}")
 
         return StandardResponse[ModuleManifest].ok(manifest)

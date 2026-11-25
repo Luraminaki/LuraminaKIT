@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""@author: Luraminaki"""
+"""HTTP routes of the tb1 module (Terra Battle 1 companion).
+
+@author: Luraminaki
+"""
 
 import logging
 from typing import TYPE_CHECKING, Any
@@ -27,7 +30,6 @@ if TYPE_CHECKING:
     from modulesKIT.modules.tb1._catalog import NameIndexedCatalog, RarityCatalog
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 def _make_event_handler(
@@ -97,8 +99,7 @@ def _answer(catalog: "NameIndexedCatalog[Any]", query: str, unknown: str) -> Sta
 
 
 class TB1View(generic_api_views.GenericViews):
-    """Exposes `tb1.utils.roll`, `tb1.utils.dq`, `tb1.char`, and one route per
-    event in `data/tb1/events.json`.
+    """Exposes the tb1 commands: rolls, daily quests, catalogs, recodes, one route per event.
 
     Command names are dotted (`tb1.kino.odin`, `tb1.world.mutohlambda`, ...), not
     valid Python identifiers, so every route here passes `add_route`'s `name=`
@@ -413,7 +414,8 @@ class TB1View(generic_api_views.GenericViews):
         rendered = self.recode_catalog.render_pair(pair_id)
         if rendered is None:
             return StandardResponse[str].fail(
-                f"No recode pair with ID {pair_id} (valid range: 1-{len(self.recode_catalog.pairs)})."
+                f"No recode pair with ID {pair_id} "
+                + f"(valid range: 1-{len(self.recode_catalog.pairs)})."
             )
 
         return StandardResponse[str].ok(rendered)

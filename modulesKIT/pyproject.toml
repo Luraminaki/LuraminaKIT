@@ -10,7 +10,6 @@ requires-python = ">=3.12"
 dependencies = [
     "unidecode",
     "fastapi",
-    "fastapi-cli",
     "uvicorn",
     "pydantic",
     "aiohttp",  # llm module's outbound client to a local OpenAI-compatible completion server

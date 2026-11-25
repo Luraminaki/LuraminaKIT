@@ -17,7 +17,6 @@ from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class ModuleEntry(BaseModel):

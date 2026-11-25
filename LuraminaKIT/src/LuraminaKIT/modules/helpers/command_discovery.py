@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from contractsKIT import ModuleManifest
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class CommandEntry(RouteDescriptor):

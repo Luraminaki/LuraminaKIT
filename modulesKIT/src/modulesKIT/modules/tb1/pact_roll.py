@@ -30,7 +30,6 @@ if TYPE_CHECKING:
     import pathlib
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 BASE_TIERS = ("B", "A", "S", "SS", "Z")
 POF_KEY = "Pact of Fellowship"

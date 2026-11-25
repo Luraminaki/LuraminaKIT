@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 # `sensors_temperatures()` keys that carry a CPU package/core temperature,
 # across the vendors this has actually been seen on (Intel `coretemp`, AMD
@@ -94,7 +93,7 @@ def static_hardware_info() -> HardwareInfo:
     cpu_brand: str | None = None
     try:
         cpu_brand = cpuinfo.get_cpu_info().get("brand_raw")
-    except Exception as err:
+    except Exception as err:  # pylint: disable=broad-exception-caught
         # `py-cpuinfo` has no documented exception surface (it shells out to
         # OS-specific tools internally) -- broad on purpose, this must never
         # take `/status` down with it.

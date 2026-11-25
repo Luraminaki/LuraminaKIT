@@ -55,8 +55,8 @@ async def slow(_request: web.Request) -> web.Response:
     return web.json_response({})
 
 
-@pytest.fixture
-async def server() -> "AsyncIterator[BaseTestServer]":
+@pytest.fixture(name="server")
+async def fixture_server() -> "AsyncIterator[BaseTestServer]":
     """Serve the three routes on a free local port.
 
     Yields:

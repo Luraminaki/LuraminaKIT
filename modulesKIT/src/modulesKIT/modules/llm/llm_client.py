@@ -19,7 +19,6 @@ import aiohttp
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 # The bot waits this much longer than the module does, so the module's own timeout
 # error (clear message) reaches the user rather than the bot's generic one.

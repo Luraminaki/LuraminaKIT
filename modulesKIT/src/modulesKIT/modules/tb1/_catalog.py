@@ -279,6 +279,7 @@ class NameIndexedCatalog[EntryT: _Named](ABC):
             Markdown card, its wiki link left unmasked so Discord embeds a preview.
         """
 
+    @abstractmethod
     def render_listing(self, query: str) -> str | None:
         """Render the listing a query names (a rarity, a category...), if it names one.
 
@@ -286,10 +287,8 @@ class NameIndexedCatalog[EntryT: _Named](ABC):
             query: The user's query.
 
         Returns:
-            The listing, or `None` if `query` names no listing (the default: no axis).
+            The listing, or `None` if `query` names no listing.
         """
-        del query
-        return None
 
     def answer(self, query: str) -> str | None:
         """Serve a catalog command's query.
