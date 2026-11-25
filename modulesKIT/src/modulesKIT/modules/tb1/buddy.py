@@ -217,15 +217,14 @@ class BuddyCatalog(NameIndexedCatalog[BuddyEntry]):
         Returns:
             Markdown-formatted matching-companion grid, or a "no matches" message.
         """
+        wanted = {"rarity": rarity, "type_": type_, "omicron_tier": omicron_tier}
+        filters = {axis: value for axis, value in wanted.items() if value is not None}
         matches = [
             entry.name
             for entry in self.entries
-            if (rarity is None or entry.rarity == rarity)
-            and (type_ is None or entry.type_ == type_)
-            and (omicron_tier is None or entry.omicron_tier == omicron_tier)
+            if all(getattr(entry, axis) == value for axis, value in filters.items())
         ]
-
-        label = " + ".join(part for part in (rarity, type_, omicron_tier) if part is not None)
+        label = " + ".join(filters.values())
         if not matches:
             return f"No companions match **{label}**."
         return render_grid(f"{label} ({len(matches)})", matches)

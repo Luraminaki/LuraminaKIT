@@ -58,6 +58,7 @@ class GenericViews:
             command_help.load_command_help(module_name, modules_config.directories.data_directory)
         )
         self._routes: list[RouteDescriptor] = []
+        self._claimed: set[str] = set()  # every command name and alias registered so far
 
         self.api_router: APIRouter = APIRouter(prefix=f"/api/{module_name}", tags=["API"])
         self.api_router.add_api_route("/url-list", self.get_all_urls, methods=["GET"])
@@ -67,6 +68,7 @@ class GenericViews:
         path: str,
         endpoint: "Callable[..., object]",
         methods: list[str],
+        *,
         description: str = "",
         response_model: type["BaseModel"] | None = None,
         params: list["ParamDescriptor"] | None = None,
@@ -108,45 +110,11 @@ class GenericViews:
                 than making every other, normally-fast command wait as long.
 
         Raises:
-            ValueError: If a dotted command name/alias doesn't start with this
-                module's own name -- LuraminaKIT's `!lurahelp` groups commands by
-                splitting them on `.`, so a command that doesn't self-namespace
-                this way would show up filed under a different module's listing.
-            ValueError: If a command name/alias was already claimed by an earlier
-                `add_route` call on this same view -- catches the mistake right
-                where it was made (a copy-pasted route registration, usually)
-                instead of only surfacing downstream as a logged-and-skipped
-                collision when LuraminaKIT builds its command table.
+            ValueError: If a command name/alias is invalid -- see `_claim_names`.
         """
         resolved_name = name or getattr(endpoint, "__name__", path)
-        for command_name in (resolved_name, *(aliases or [])):
-            if "." in command_name and not command_name.startswith(f"{self.module_name}."):
-                raise ValueError(
-                    f"{self.__class__.__name__} -- command name/alias {command_name!r} contains a "
-                    + f"dot but doesn't start with '{self.module_name}.' -- dotted commands must be "
-                    + "namespaced under their own module's name"
-                )
-
-        already_claimed = {
-            claimed for route in self._routes for claimed in (route.name, *route.aliases)
-        }
-        for command_name in (resolved_name, *(aliases or [])):
-            if command_name in already_claimed:
-                raise ValueError(
-                    f"{self.__class__.__name__} -- command name/alias {command_name!r} is already "
-                    + "registered by another route on this view -- add_route was called twice with "
-                    + "the same name/alias"
-                )
-
-        help_entry = self.command_help.get(resolved_name)
-        final_description = help_entry.summary if help_entry and help_entry.summary else description
-
-        final_params = params or []
-        if help_entry and help_entry.params:
-            final_params = [
-                param.model_copy(update={"hint": help_entry.params.get(param.name, param.hint)})
-                for param in final_params
-            ]
+        self._claim_names(resolved_name, aliases or [])
+        final_description, final_params = self._apply_help(resolved_name, description, params or [])
 
         self.api_router.add_api_route(
             path,
@@ -159,7 +127,7 @@ class GenericViews:
         self._routes.append(
             RouteDescriptor(
                 path=f"/api/{self.module_name}{path}",
-                name=name or getattr(endpoint, "__name__", path),
+                name=resolved_name,
                 description=final_description,
                 methods=methods,
                 query_params=final_params,
@@ -169,6 +137,63 @@ class GenericViews:
                 timeout=timeout,
             )
         )
+
+    def _claim_names(self, name: str, aliases: list[str]) -> None:
+        """Check a route's command name and aliases, then reserve them.
+
+        Each mistake fails here, at registration, rather than downstream in
+        LuraminaKIT (as a skipped collision, or a command nobody can call).
+
+        Args:
+            name: The route's command name.
+            aliases: Its aliases.
+
+        Raises:
+            ValueError: If a name/alias holds an uppercase letter (LuraminaKIT
+                lowercases what users type, so it could never be called), is dotted
+                without starting with this module's own name (`/help` groups commands
+                by dot segments, so it would be filed under another module), repeats
+                another name of the same route, or is already taken on this view.
+        """
+        names = [name, *aliases]
+        for command_name in names:
+            problem = None
+            if command_name != command_name.lower():
+                problem = "has uppercase letters, but users' input is lowercased"
+            elif "." in command_name and not command_name.startswith(f"{self.module_name}."):
+                problem = f"is dotted but doesn't start with '{self.module_name}.'"
+            elif command_name in self._claimed or names.count(command_name) > 1:
+                problem = "is registered twice"
+            if problem is not None:
+                raise ValueError(
+                    f"{type(self).__name__}: command name/alias {command_name!r} {problem}"
+                )
+        self._claimed.update(names)
+
+    def _apply_help(
+        self, name: str, description: str, params: "list[ParamDescriptor]"
+    ) -> "tuple[str, list[ParamDescriptor]]":
+        """Prefer the module's `command_help.json` wording over the code's, when present.
+
+        Args:
+            name: The route's command name.
+            description: Description given in code.
+            params: Parameters given in code.
+
+        Returns:
+            The description and parameters to advertise.
+        """
+        help_entry = self.command_help.get(name)
+        if help_entry is None:
+            return description, params
+        unknown = set(help_entry.params) - {param.name for param in params}
+        if unknown:
+            logger.warning("command_help.json: %s has hints for unknown params %s", name, unknown)
+        hinted = [
+            param.model_copy(update={"hint": help_entry.params.get(param.name, param.hint)})
+            for param in params
+        ]
+        return help_entry.summary or description, hinted
 
     async def aclose(self) -> None:
         """Release the module's resources (HTTP sessions...) when the app shuts down.
@@ -188,13 +213,10 @@ class GenericViews:
             # aren't a command at all -- they're a category-prefix explanation
             # (e.g. "tb1.special"), advertised separately from the per-route hints
             # `add_route` already merged in.
-            claimed_names = {
-                claimed for route in self._routes for claimed in (route.name, *route.aliases)
-            }
             category_help = {
                 key: CategoryHelp(summary=entry.summary, short=entry.short)
                 for key, entry in self.command_help.items()
-                if key not in claimed_names and (entry.summary or entry.short)
+                if key not in self._claimed and (entry.summary or entry.short)
             }
 
             manifest = ModuleManifest(

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Typo suggestions and `/help` reply rendering, kept separate from Discord API
-glue -- see `LuraminaKIT/HOWTO.md`.
+"""Typo suggestions and `/help` reply rendering.
+
+Kept separate from Discord API glue -- see `LuraminaKIT/HOWTO.md`.
 """
 
 import difflib
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from contractsKIT import ParamDescriptor
+    from contractsKIT import CategoryHelp, ParamDescriptor
     from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 
 # Hard cap on a category's *short* hint (its line in a parent listing) -- a
@@ -25,7 +26,7 @@ def _format_param(param: "ParamDescriptor") -> str:
     `type_` defaults to `'str'` on most params (the common case, e.g. a free-text
     `query`), so only showing it when it differs (`int`/`bool`/...) keeps the
     usual case uncluttered while still surfacing the cases where getting the
-    type wrong would actually break the call (e.g. `!tb1roll`'s `pulls`/`pof`).
+    type wrong would actually break the call (e.g. `!tb1.utils.roll`'s `pulls`/`pof`).
 
     Args:
         param: The param to render.
@@ -38,15 +39,15 @@ def _format_param(param: "ParamDescriptor") -> str:
 
 
 def _format_usage(command: "CommandEntry", prefix: str) -> str:
-    """Render a single command's usage line: `prefix name <required> [optional]`,
-    plus its aliases if it has any.
+    """Render a command's usage line: `prefix name <required> [optional]`, plus its aliases.
 
     Args:
         command: The command to render.
         prefix: The bot's command prefix (e.g. `"!"`).
 
     Returns:
-        The command's invocation, e.g. `` `!tb1roll <pulls:int> <pof:bool> <base>` (alias: `!roll1`) ``.
+        The command's invocation, e.g.
+        `` `!tb1.utils.roll <pulls:int> <pof:bool> <base>` (alias: `!tb1.r`) ``.
     """
     tokens = [f"{prefix}{command.name}", *(_format_param(param) for param in command.query_params)]
     usage = f"`{' '.join(tokens)}`"
@@ -70,11 +71,7 @@ def _canonical_commands(commands: dict[str, "CommandEntry"]) -> list["CommandEnt
     Returns:
         One `CommandEntry` per real command.
     """
-    return [
-        command
-        for name, command in commands.items()
-        if name != "get_all_urls" and name == command.name
-    ]
+    return [command for name, command in commands.items() if name == command.name]
 
 
 def suggest_command(
@@ -177,8 +174,7 @@ def _render_param_detail(param: "ParamDescriptor") -> str:
 
 
 def _render_command_card(command: "CommandEntry", prefix: str) -> str:
-    """Render one command as a full "info card" -- usage (with aliases,
-    doubling as the title), description, and one line per parameter.
+    """Render one command as a full "info card": usage, aliases, description, parameters.
 
     Used when `/help path:<command>` names an exact command with nothing
     nested under it, i.e. asking about one specific command directly -- as
@@ -220,6 +216,157 @@ def _render_command_card(command: "CommandEntry", prefix: str) -> str:
     return "\n\n".join(blocks)
 
 
+def _find_category_help(entries: "list[CommandEntry]", category: str) -> "CategoryHelp | None":
+    """Find a category's help text, advertised by any of the commands under it.
+
+    Args:
+        entries: Commands belonging to the category.
+        category: The category's dotted path, e.g. `"tb1.kino"`.
+
+    Returns:
+        Its help text from the module's `command_help.json`, or `None`.
+    """
+    return next(
+        (entry.category_help[category] for entry in entries if category in entry.category_help),
+        None,
+    )
+
+
+def _render_category_line(category: str, members: "list[CommandEntry]") -> str:
+    """Render a collapsed category: name, command count, short hint, drill-down hint.
+
+    Args:
+        category: The category's dotted path.
+        members: Commands under it.
+
+    Returns:
+        One bullet line.
+    """
+    help_entry = _find_category_help(members, category)
+    short_hint = (
+        _truncate(help_entry.short or help_entry.summary, MAX_CATEGORY_HINT_LENGTH)
+        if help_entry is not None
+        else ""
+    )
+    hint_suffix = f" -- {short_hint}" if short_hint else ""
+    return f"- **{category}** ({len(members)}){hint_suffix} (`/help path:{category}`)"
+
+
+def _render_sections(nested: "list[CommandEntry]", path: str, prefix: str) -> list[str]:
+    """Render the next level under `path`: its categories, then its commands.
+
+    Two labeled sections instead of one interleaved list, and a category's short
+    hint instead of every child command: both keep a big listing (e.g.
+    `/help path:tb1`) under Discord's 2000-character limit.
+
+    Args:
+        nested: Commands under `path`.
+        path: The path drilled into (`""` for the root).
+        prefix: The bot's command prefix.
+
+    Returns:
+        Zero to two sections (`**Categories**`, `**Commands**`).
+    """
+    groups: dict[str, list[CommandEntry]] = {}
+    for command in nested:
+        groups.setdefault(_next_segment(command.name, path), []).append(command)
+
+    category_lines: list[str] = []
+    command_lines: list[str] = []
+    for segment in sorted(groups):
+        members = groups[segment]
+        full_path = f"{path}.{segment}" if path else segment
+        if len(members) == 1 and members[0].name == full_path:
+            command_lines.append(_render_leaf(members[0], prefix))
+        else:
+            category_lines.append(_render_category_line(full_path, members))
+
+    sections: list[str] = []
+    if category_lines:
+        sections.append("\n".join(["**Categories**", *category_lines]))
+    if command_lines:
+        sections.append("\n".join(["**Commands**", *command_lines]))
+    return sections
+
+
+def _resolve_path(
+    commands: dict[str, "CommandEntry"], canonical: "list[CommandEntry]", path: str
+) -> "tuple[str, CommandEntry | None, list[CommandEntry]]":
+    """Find what a `/help` path names: a command, a category, or both.
+
+    Args:
+        commands: Commands keyed by every name and alias.
+        canonical: Every command once.
+        path: The path asked for; an alias resolves to its command's name.
+
+    Returns:
+        `(path, exact, nested)`: the canonical path, the command named exactly
+        `path` (if any), and the commands under it (every command at the root).
+    """
+    if path in commands:
+        path = commands[path].name
+    if not path:
+        return path, None, canonical
+    exact = next((command for command in canonical if command.name == path), None)
+    nested = [command for command in canonical if command.name.startswith(f"{path}.")]
+    return path, exact, nested
+
+
+def _render_path_header(path: str, related: "list[CommandEntry]") -> str:
+    """Render a drilled-into path's title, with its full summary when it has one.
+
+    The line one level up only showed the category's short hint; this is the one
+    place with room for the full `summary`.
+
+    Args:
+        path: The path drilled into.
+        related: The commands at or under `path`.
+
+    Returns:
+        The bold title line.
+    """
+    help_entry = _find_category_help(related, path)
+    if help_entry is None or not help_entry.summary:
+        return f"**{path}**"
+    return f"**{path}** -- {help_entry.summary}"
+
+
+def _render_root_preamble(canonical: "list[CommandEntry]", prefix: str) -> str:
+    """Render the root listing's header: modules, then the slash commands.
+
+    `/help`, `/status` and `/reload` are registered on the bot's own slash command
+    tree, not advertised by a module, so they're named here explicitly.
+
+    Args:
+        canonical: Every command once.
+        prefix: The bot's command prefix.
+
+    Returns:
+        The preamble text.
+    """
+    # Grouped by advertising module, not by first dot-segment: they differ for
+    # anyquotes, whose `quote` command doesn't carry the module's name.
+    modules_seen: dict[str, str] = {}
+    for command in canonical:
+        _ = modules_seen.setdefault(command.module_name, command.module_description)
+    module_lines = [
+        f"- **{name}** -- {description}" if description else f"- **{name}**"
+        for name, description in sorted(modules_seen.items())
+    ]
+    return "\n".join(
+        [
+            "**Modules**",
+            *module_lines,
+            "",
+            "**Available commands**",
+            "`/help [path]`, `/status`, `/reload` -- bot utility commands "
+            + "(slash-only; `/reload` is owner-only)",
+            f"Module commands below use the `{prefix}` prefix instead (not slash), "
+            + f"e.g. `{prefix}tb1.char Z`:",
+        ]
+    )
+
+
 def build_help_text(commands: dict[str, "CommandEntry"], prefix: str, path: str = "") -> str:
     """Render discovered commands for the `/help` reply, drilling into `path`.
 
@@ -254,114 +401,20 @@ def build_help_text(commands: dict[str, "CommandEntry"], prefix: str, path: str 
         `path` doesn't match any known command or category.
     """
     canonical = _canonical_commands(commands)
-
     if not canonical:
         return "No commands discovered yet -- is a modulesKIT module running?"
 
-    # `commands` is keyed by every name *and* alias (see `build_commands`) -- resolve
-    # an alias to its canonical name first, so `/help path:<alias>` (e.g. `tb1.r`)
-    # finds the same entry `/help path:<canonical name>` (`tb1.utils.roll`) would.
-    if path in commands:
-        path = commands[path].name
-
-    exact = next((command for command in canonical if path and command.name == path), None)
-    nested = (
-        [command for command in canonical if path and command.name.startswith(f"{path}.")]
-        if path
-        else canonical
-    )
-
+    path, exact, nested = _resolve_path(commands, canonical, path)
     if exact is None and not nested:
         return f"No commands found under `{path}` -- try `/help` with no path."
-
-    # A pure single-command lookup (nothing nested under it) gets the full
-    # "info card" layout instead of the compact tree-listing format below,
-    # which is built for showing several commands/categories at once.
     if exact is not None and not nested:
         return _render_command_card(exact, prefix)
 
-    # The `exact` leaf line (only present in the hybrid case: a command that's
-    # *also* a category prefix for other commands) always leads, before the
-    # Categories/Commands split below.
+    # A command that is also a category prefix leads with its own line.
     lines = [_render_leaf(exact, prefix)] if exact is not None else []
+    lines += _render_sections(nested, path, prefix)
+    if not path:
+        return "\n\n".join([_render_root_preamble(canonical, prefix), *lines])
 
-    groups: dict[str, list[CommandEntry]] = {}
-    for command in nested:
-        groups.setdefault(_next_segment(command.name, path), []).append(command)
-
-    # Split into two labeled sections instead of one interleaved list, and show
-    # a category's *short* hint (truncated, hard-capped) rather than spelling out
-    # every child command by name -- both trims needed to keep a big listing
-    # (e.g. `/help path:tb1`) under Discord's 2000-character limit without
-    # relying on the message chunker to split it across multiple messages.
-    category_lines: list[str] = []
-    command_lines: list[str] = []
-
-    for segment in sorted(groups):
-        members = groups[segment]
-        full_path = f"{path}.{segment}" if path else segment
-
-        if len(members) == 1 and members[0].name == full_path:
-            command_lines.append(_render_leaf(members[0], prefix))
-        else:
-            category_help_entry = next(
-                (
-                    member.category_help[full_path]
-                    for member in members
-                    if full_path in member.category_help
-                ),
-                None,
-            )
-            short_hint = ""
-            if category_help_entry is not None:
-                short_hint = _truncate(
-                    category_help_entry.short or category_help_entry.summary,
-                    MAX_CATEGORY_HINT_LENGTH,
-                )
-            hint_suffix = f" -- {short_hint}" if short_hint else ""
-            category_lines.append(
-                f"- **{full_path}** ({len(members)}){hint_suffix} (`/help path:{full_path}`)"
-            )
-
-    if category_lines:
-        lines.append("\n".join(["**Categories**", *category_lines]))
-    if command_lines:
-        lines.append("\n".join(["**Commands**", *command_lines]))
-
-    if path:
-        # Same category_help lookup the collapsed child-line above uses, but for
-        # `path` itself -- without this, drilling all the way into a category only
-        # ever shows its bare name, never the explanation shown one level up. Uses
-        # the full `summary` (not the tree line's truncated `short`), since this
-        # is the one place with room for it.
-        relevant = ([exact] if exact is not None else []) + nested
-        category_help_entry = next(
-            (entry.category_help[path] for entry in relevant if path in entry.category_help), None
-        )
-        category_hint = category_help_entry.summary if category_help_entry is not None else ""
-        header = f"**{path}** -- {category_hint}" if category_hint else f"**{path}**"
-        return "\n\n".join([header, *lines])
-
-    # Grouped by the module that actually advertised each command, not by the
-    # command's own first dot-segment -- those two agree for a module like tb1
-    # (`tb1.char` etc.) but not for one like anyquotes, whose single `quote`
-    # command doesn't share its module's name at all.
-    modules_seen: dict[str, str] = {}
-    for command in canonical:
-        _ = modules_seen.setdefault(command.module_name, command.module_description)
-    module_lines = [
-        f"- **{name}** -- {description}" if description else f"- **{name}**"
-        for name, description in sorted(modules_seen.items())
-    ]
-
-    preamble = "\n".join(
-        [
-            "**Modules**",
-            *module_lines,
-            "",
-            "**Available commands**",
-            "`/help [path]`, `/status`, `/reload` -- bot utility commands (slash-only; `/reload` is owner-only)",
-            f"Module commands below use the `{prefix}` prefix instead (not slash), e.g. `{prefix}tb1.char Z`:",
-        ]
-    )
-    return "\n\n".join([preamble, *lines])
+    related = ([exact] if exact is not None else []) + nested
+    return "\n\n".join([_render_path_header(path, related), *lines])
