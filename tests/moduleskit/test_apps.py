@@ -1,0 +1,79 @@
+"""The real modules, built from the shipped configuration and data."""
+
+from typing import TYPE_CHECKING
+
+import pytest
+from fastapi.testclient import TestClient
+
+from modulesKIT.modules.anyquotes.api_views import QuotesView
+from modulesKIT.modules.helpers.generic_app import generic_create_app
+from modulesKIT.modules.llm.api_views import LlmView
+from modulesKIT.modules.tb1.api_views import TB1View
+
+if TYPE_CHECKING:
+    from modulesKIT.modules.helpers.generic_api_views import GenericViews
+    from modulesKIT.modules.helpers.generic_config import AppConfig
+
+MODULES: list[tuple[str, "type[GenericViews]"]] = [
+    ("anyquotes", QuotesView),
+    ("tb1", TB1View),
+    ("llm", LlmView),
+]
+
+
+@pytest.fixture(scope="module")
+def tb1(app_config: "AppConfig") -> TestClient:
+    """Serve the tb1 module.
+
+    Args:
+        app_config: The shipped configuration.
+
+    Returns:
+        A client of the tb1 app.
+    """
+    return TestClient(
+        generic_create_app(app_config, TB1View(module_name="tb1", modules_config=app_config))
+    )
+
+
+@pytest.mark.parametrize(("name", "view_class"), MODULES)
+def test_module_builds_and_advertises_its_routes(
+    app_config: "AppConfig", name: str, view_class: "type[GenericViews]"
+) -> None:
+    """Each module starts from the shipped config and lists its routes at `/url-list`."""
+    app = generic_create_app(app_config, view_class(module_name=name, modules_config=app_config))
+    _ = app.openapi()  # resolves every route annotation, as FastAPI does at runtime
+
+    response = TestClient(app).get(f"/api/{name}/url-list")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["routes"]
+
+
+def test_llm_session_is_closed_on_shutdown(app_config: "AppConfig") -> None:
+    """The completion server's HTTP session is closed when the app stops."""
+    view = LlmView(module_name="llm", modules_config=app_config)
+    with TestClient(generic_create_app(app_config, view)) as client:
+        session = client.portal.call(view.client._get_session)  # pyright: ignore[reportPrivateUsage, reportOptionalMemberAccess]
+
+    assert session.closed
+
+
+@pytest.mark.parametrize("query", ["Healing Wand", "healing wand", "HealingWand"])
+def test_multi_word_companion_name_is_found(tb1: TestClient, query: str) -> None:
+    """`!tb1.buddy Healing Wand` reaches the route as two words: still a name lookup."""
+    first, _, rest = query.partition(" ")
+
+    response = tb1.get("/api/tb1/buddies", params={"query": first, "filter2": rest})
+
+    assert response.json()["status"] == "SUCCESS"
+    assert "Healing Wand" in response.json()["data"]
+
+
+def test_two_filters_still_combine(tb1: TestClient) -> None:
+    """Two real filters (rarity + type) still give a filtered listing."""
+    listing = tb1.get("/api/tb1/buddies", params={"query": "Z", "filter2": "Staff"}).json()
+    bogus = tb1.get("/api/tb1/buddies", params={"query": "Z", "filter2": "Nonsense"}).json()
+
+    assert listing["status"] == "SUCCESS"
+    assert bogus["status"] != "SUCCESS"

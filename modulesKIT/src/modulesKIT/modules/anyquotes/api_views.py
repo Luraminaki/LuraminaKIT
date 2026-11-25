@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Created on Mon Apr 21 13:47:01 2025
+"""HTTP routes of the anyquotes module.
+
+Created on Mon Apr 21 13:47:01 2025
 
 @author: Luraminaki
 """
@@ -32,12 +34,13 @@ class QuotesView(generic_api_views.GenericViews):
         super().__init__(*args, modules_config=modules_config, **kwargs)
 
         self.aq: anyquotes.AnyQuotes = anyquotes.AnyQuotes(self.module_name, modules_config)
+        sources = ", ".join(file.path.stem for file in self.aq.files)
         self.add_route(
             "/quote",
             self.quote,
             methods=["GET"],
             response_model=StandardResponse[str],
-            description=f"Picks a random quote from the {', '.join(file.stem for file in self.aq.q_data)} file(s) available",
+            description=f"Picks a random quote from the {sources} file(s) available",
         )
 
     async def quote(self) -> StandardResponse[str]:
@@ -49,7 +52,7 @@ class QuotesView(generic_api_views.GenericViews):
         """
         try:
             if not (res := self.aq.get_random_quote_from_csv()):
-                return StandardResponse[str].fail("")
+                return StandardResponse[str].fail("No quote file available")
 
         except Exception as err:
             logger.error("%r", err)

@@ -30,11 +30,20 @@ ignore = [
     # contractsKIT, modulesKIT and LuraminaKIT are the packages' public names.
     "N999",
 ]
+# Greek omicron marks Terra Battle's Omicron forms (`Suoh Ο`): intended, not a lookalike of O.
+allowed-confusables = ["Ο"]
 
 [tool.ruff.lint.flake8-type-checking]
 quote-annotations = true
 strict = true
-runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseSettings"]
+# Pydantic evaluates field annotations at runtime. Ruff can't follow inheritance across
+# modules, so project models used as a base must be listed too (tests/test_models.py
+# catches any model this misses).
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "pydantic_settings.BaseSettings",
+    "contractsKIT.RouteDescriptor",
+]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -51,6 +60,10 @@ testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    # discord.py's own import of the deprecated `audioop` (voice support); not actionable here.
+    "ignore:'audioop' is deprecated:DeprecationWarning:discord.*",
+]
 
 [tool.basedpyright]
 include = ["contractsKIT/src", "modulesKIT", "LuraminaKIT", "tests", "run.py"]

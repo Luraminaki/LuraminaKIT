@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""HTTP dispatch logic for calling a discovered command's route, kept separate
-from Discord API glue -- see `LuraminaKIT/HOWTO.md`. Command discovery lives in
+"""HTTP dispatch logic for calling a discovered command's route.
+
+Kept separate from Discord API glue -- see `LuraminaKIT/HOWTO.md`. Command discovery lives in
 `command_discovery.py`, `/help` rendering in `command_help.py`, `/status`
 rendering in `status_embed.py`.
 """
@@ -25,8 +26,9 @@ logger.setLevel(logging.INFO)
 def _match_params(
     query_params: list["ParamDescriptor"], command_params: list[str]
 ) -> dict[str, str]:
-    """Match user-typed words to a command's declared params, positionally --
-    except the *last* declared param, which absorbs every remaining word
+    """Match user-typed words to a command's declared params, positionally.
+
+    The *last* declared param is the exception: it absorbs every remaining word
     (rejoined with single spaces) instead of only the next one.
 
     Without this, a plain `zip()` silently truncates any free-text param to
@@ -75,11 +77,9 @@ async def process_command(
             against `command.query_params`.
 
     Returns:
-        The command's response, or a fallback error message describing what
-        went wrong. Never `''` -- an empty string reaches `DiscordClient._send`
-        as an empty message, which Discord's API rejects outright, so the
-        command would silently appear to do nothing instead of reporting the
-        actual failure.
+        The command's response, or a fallback error message describing what went
+        wrong. `''` when the module succeeded with no text (`data` empty or `None`):
+        `DiscordClient._send` then sends the attachments alone, or nothing.
     """
     api_route: str = f"{base_route}:{command.port}{command.path}"
 
@@ -99,7 +99,7 @@ async def process_command(
             else f"⚠️ `{command.name}` failed.{help_hint}"
         )
 
-    return str(resp.data)
+    return "" if resp.data is None else str(resp.data)
 
 
 async def fetch_attachments(

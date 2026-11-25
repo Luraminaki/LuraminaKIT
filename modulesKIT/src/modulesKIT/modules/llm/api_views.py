@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""@author: Luraminaki"""
+"""HTTP routes of the llm module.
+
+@author: Luraminaki
+"""
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import aiohttp
 
@@ -40,6 +43,11 @@ class LlmView(generic_api_views.GenericViews):
             params=[ParamDescriptor(name="prompt", required=True)],
             timeout=self.client.timeout,
         )
+
+    @override
+    async def aclose(self) -> None:
+        """Close the completion server's HTTP session."""
+        await self.client.aclose()
 
     async def chat(self, prompt: str) -> StandardResponse[str]:
         """Send `prompt` to the configured completion server.

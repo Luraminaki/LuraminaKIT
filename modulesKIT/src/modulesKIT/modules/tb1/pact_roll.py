@@ -48,7 +48,8 @@ class PactPool(BaseModel):
         rates: Floor rarity -> {rarity: percentage chance}, sums to 100 per floor.
         base_units: Rarity -> unit names always in the pool.
         pact_of_fellowship: Rarity -> unit names removed once PoF is completed.
-        specials: Special pact name -> {rarity: unit names}, all unconditionally merged into every roll's pool.
+        specials: Special pact name -> {rarity: unit names}, all unconditionally merged
+            into every roll's pool.
     """
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True)
@@ -134,9 +135,7 @@ class PactRoller:
             ValueError: If `module_name` or `modules_config` is missing.
         """
         if not modules_config or not module_name:
-            raise ValueError(
-                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
-            )
+            raise ValueError(f"{type(self).__name__} needs a module_name and a modules_config")
 
         data_path = (
             pathlib.Path(modules_config.directories.data_directory) / module_name / "pact.json"
@@ -144,7 +143,7 @@ class PactRoller:
         self.pact: PactPool = PactPool.from_file(data_path)
 
     def _build_pool(self, pof: bool) -> dict[str, list[str]]:
-        """Build a per-call copy of the unit pool with PoF removal and all special-pact units merged in.
+        """Build a per-call copy of the unit pool, PoF units removed and special-pact units added.
 
         Args:
             pof: Whether Pact of Fellowship has been completed.
@@ -166,29 +165,6 @@ class PactRoller:
 
         return pool
 
-    def _pull_once(self, rates: dict[str, float], pool: dict[str, list[str]]) -> tuple[str, str]:
-        """Simulate a single pull: pick a rarity per `rates`, then a unit from `pool`.
-
-        Args:
-            rates: Rarity -> percentage chance table for the roll's floor rarity.
-            pool: Rarity -> candidate unit names.
-
-        Returns:
-            `(rarity, unit_name)` of the pulled unit.
-
-        Raises:
-            ValueError: If `rates` doesn't sum to 100 (shouldn't happen with the
-                shipped `pact.json`).
-        """
-        remaining = random.randrange(100)
-
-        for rarity, chance in rates.items():
-            if chance > remaining:
-                return rarity, random.choice(pool[rarity])
-            remaining -= chance
-
-        raise ValueError(f"Rates table did not sum to 100: {rates}")
-
     def roll(self, pulls: int, pof: bool, base: str) -> list[RollResult]:
         """Simulate `pulls` pact rolls.
 
@@ -201,7 +177,8 @@ class PactRoller:
             One `RollResult` per rarity that was actually pulled, in `pact.rarities` order.
 
         Raises:
-            ValueError: If `pulls` is out of range or `base` isn't a known rarity.
+            ValueError: If `pulls` is out of range, `base` isn't a known rarity, or a
+                rarity that can be drawn has no unit left in the pool.
         """
         if not MIN_PULLS <= pulls <= MAX_PULLS:
             raise ValueError(f"pulls must be between {MIN_PULLS} and {MAX_PULLS}, got {pulls}")
@@ -213,10 +190,14 @@ class PactRoller:
         pool = self._build_pool(pof)
         rates = self.pact.rates[base]
 
+        # Weighted draw on the real (fractional) rates: an integer draw in [0, 100)
+        # rounded 4.5% rates to 4% or 5% depending on their position in the table.
         tallies: dict[str, Counter[str]] = {}
-        for _ in range(pulls):
-            rarity, unit = self._pull_once(rates, pool)
-            tallies.setdefault(rarity, Counter())[unit] += 1
+        for rarity in random.choices(list(rates), weights=list(rates.values()), k=pulls):
+            units = pool.get(rarity)
+            if not units:
+                raise ValueError(f"No unit left in the pool at rarity {rarity}")
+            tallies.setdefault(rarity, Counter())[random.choice(units)] += 1
 
         return [
             RollResult(

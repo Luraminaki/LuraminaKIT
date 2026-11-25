@@ -173,6 +173,13 @@ class GenericViews:
             )
         )
 
+    async def aclose(self) -> None:
+        """Release the module's resources (HTTP sessions...) when the app shuts down.
+
+        Called from the app's lifespan (see `generic_create_app`). Nothing to release
+        by default; modules holding resources override it.
+        """
+
     async def get_all_urls(self) -> StandardResponse[ModuleManifest]:
         """Advertise every route registered via `add_route`.
 

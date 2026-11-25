@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Created on Mon Apr 21 13:47:01 2025
+"""App factory and launcher shared by every modulesKIT module.
+
+Created on Mon Apr 21 13:47:01 2025
 
 @author: Luraminaki
 """
 
 import argparse
+import contextlib
 import json
 import logging
 import pathlib
@@ -21,7 +24,7 @@ from contractsKIT import configure_launcher_logging
 from modulesKIT.modules.helpers.generic_config import AppConfig
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import AsyncGenerator, Callable
 
     from modulesKIT.modules.helpers.generic_api_views import GenericViews
 
@@ -44,11 +47,18 @@ def generic_create_app(config: AppConfig, module_views: "GenericViews | None" = 
     """
     if module_views is None:
         raise ValueError("module_views is None")
+    views = module_views  # non-optional, for the closure below
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI) -> "AsyncGenerator[None]":
+        yield
+        await views.aclose()
 
     webapp = FastAPI(
         title=module_views.module_name,
         description=config.modules[module_views.module_name].description,
         version=config.version,
+        lifespan=lifespan,
     )
 
     # These services are meant to be called by LuraminaKIT over loopback, not by
@@ -69,6 +79,39 @@ def generic_create_app(config: AppConfig, module_views: "GenericViews | None" = 
     webapp.include_router(module_views.api_router)
 
     return webapp
+
+
+def load_app_config(config_file: pathlib.Path, version: str) -> AppConfig:
+    """Load a modulesKIT `config.json`.
+
+    Relative directories (e.g. `"./data/"`) are resolved against the config file's
+    own location instead of the process's CWD, so behavior never depends on where
+    the script was launched from.
+
+    Args:
+        config_file: The configuration file.
+        version: Application version, stamped onto the loaded config.
+
+    Returns:
+        The validated configuration.
+
+    Raises:
+        OSError: If the file can't be read.
+        ValueError: If it isn't valid JSON or doesn't match `AppConfig`.
+    """
+    raw_conf: dict[str, object] = json.loads(config_file.read_text(encoding="utf-8"))
+    raw_conf["version"] = version
+
+    # `directories` is the same dict object stored inside raw_conf (`.get` doesn't
+    # copy it), so mutating it in place still updates raw_conf itself.
+    directories = cast("dict[str, object]", raw_conf.get("directories", {}))
+    data_directory = directories.get("data_directory")
+    if data_directory is not None:
+        directories["data_directory"] = str(
+            (config_file.parent / cast("str", data_directory)).resolve()
+        )
+
+    return AppConfig.model_validate(raw_conf)
 
 
 def generic_main(
@@ -105,24 +148,7 @@ def generic_main(
         sys.exit(1)
 
     try:
-        with config_file.open("r", encoding="utf-8") as f:
-            raw_conf: dict[str, object] = json.load(f)
-            raw_conf["version"] = version
-
-            # Resolve relative directories (e.g. "./data/") against the config file's own
-            # location instead of the process's CWD, so behavior never depends on where
-            # the script was launched from. `directories` is the same dict object stored
-            # inside raw_conf (`.get` doesn't copy it), so mutating it in place here still
-            # updates raw_conf itself.
-            directories = cast("dict[str, object]", raw_conf.get("directories", {}))
-            data_directory = directories.get("data_directory")
-            if data_directory is not None:
-                directories["data_directory"] = str(
-                    (config_file.parent / cast("str", data_directory)).resolve()
-                )
-
-            conf = AppConfig.model_validate(raw_conf)
-
+        conf = load_app_config(config_file, version)
     except Exception as err:
         logger.error("Loading %s failed -- %r", config_file, err)
         sys.exit(1)
@@ -137,7 +163,7 @@ def generic_main(
     ret_val: int = main(conf)
 
     m_tac = time.perf_counter() - m_tic
-    logger.info("Ellapsed time: %s", round(m_tac, 3))
+    logger.info("Elapsed time: %s", round(m_tac, 3))
 
     sys.exit(ret_val)
 
@@ -199,7 +225,7 @@ def generic_launcher(script_file: str, view_class: type["GenericViews"]) -> None
             return 1
 
         except Exception as err:
-            launcher_logger.error("App chrashed at %s -- %r", time.asctime(time.localtime()), err)
+            launcher_logger.error("App crashed at %s -- %r", time.asctime(time.localtime()), err)
             return 1
 
     configure_launcher_logging(launcher_logger, str(script_dir / "logs" / script_path.stem))

@@ -39,7 +39,7 @@ touch modulesKIT/src/modulesKIT/modules/echo/__init__.py
 
 ### 2. Write your domain logic (optional, but recommended)
 
-Keep business logic out of `api_views.py` so it's testable without spinning up FastAPI — this is what `anyquotes.py`'s `AnyQuotes` class does. For something this simple we can skip a separate logic module, but for anything non-trivial, follow that pattern: plain classes and pydantic models (never raw `dict`s for structured data — see `anyquotes.py`'s `Quote`/`QuoteFileInfo` models for the style).
+Keep business logic out of `api_views.py` so it's testable without spinning up FastAPI — this is what `anyquotes.py`'s `AnyQuotes` class does. For something this simple we can skip a separate logic module, but for anything non-trivial, follow that pattern: plain classes and pydantic models (never raw `dict`s for structured data — see `anyquotes.py`'s `Quote`/`QuoteFile` models for the style).
 
 ### 3. Expose it via `api_views.py`
 
@@ -213,7 +213,7 @@ dozens of data-driven commands that don't warrant their own method each.
 
 This codebase follows a few conventions consistently — match them:
 
-- Pydantic models for structured data, never raw `dict`s passed around as if typed (see `Quote`/`QuoteFileInfo` in `anyquotes.py`).
+- Pydantic models for structured data, never raw `dict`s passed around as if typed (see `Quote`/`QuoteFile` in `anyquotes.py`).
 - No `typing.Any` — use a real type, or `object` if the value is genuinely unnarrowed at that point.
 - `if TYPE_CHECKING: from ... import X` + a quoted `'X'` annotation for any import used *only* in a type hint (never instantiated/called in that file).
 - Google-style docstrings (`Args:`, `Returns:`, `Raises:`) on public classes/functions.

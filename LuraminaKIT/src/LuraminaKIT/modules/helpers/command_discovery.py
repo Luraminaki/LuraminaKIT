@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Command discovery bookkeeping: parsing incoming messages and building the
-name/alias -> `CommandEntry` map from a module's advertised manifest. Kept
-separate from Discord API glue -- see `LuraminaKIT/HOWTO.md`.
+"""Command discovery bookkeeping.
+
+Parses incoming messages and builds the name/alias -> `CommandEntry` map from a
+module's advertised manifest. Kept separate from Discord API glue -- see
+`LuraminaKIT/HOWTO.md`.
 """
 
 import logging
 from typing import TYPE_CHECKING
 
-from contractsKIT import RouteDescriptor
+# CategoryHelp is needed at runtime: pydantic evaluates CommandEntry's annotations.
+from contractsKIT import CategoryHelp, RouteDescriptor
 
 if TYPE_CHECKING:
     import discord
 
-    from contractsKIT import CategoryHelp, ModuleManifest
+    from contractsKIT import ModuleManifest
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -24,7 +27,7 @@ class CommandEntry(RouteDescriptor):
     port: int
     module_name: str
     module_description: str
-    category_help: dict[str, "CategoryHelp"]
+    category_help: dict[str, CategoryHelp]
 
 
 def log_message(message: "discord.Message") -> None:

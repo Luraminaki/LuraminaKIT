@@ -95,6 +95,12 @@ class LlmClient:
             self._session = aiohttp.ClientSession()
         return self._session
 
+    async def aclose(self) -> None:
+        """Close the shared session, if it was ever opened."""
+        if self._session is not None and not self._session.closed:
+            await self._session.close()
+        self._session = None
+
     async def complete(self, prompt: str) -> str:
         """Send `prompt` as a single-turn chat completion request.
 

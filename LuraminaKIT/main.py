@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Created on Sun Apr 13 12:05:32 2025
+"""LuraminaKIT launcher: logging, configuration, single-instance lock, then the Discord client.
+
+Created on Sun Apr 13 12:05:32 2025
 
 @author: Luraminaki
 """
@@ -14,6 +16,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
+import LuraminaKIT
 from contractsKIT import configure_launcher_logging
 from LuraminaKIT.modules.clients.discord_client import DiscordClient
 from LuraminaKIT.modules.helpers.settings import (
@@ -32,7 +35,11 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
-__version__ = version("LuraminaKIT")
+# Names derived from the package itself, never retyped by hand (the lock file was
+# once hand-typed as "lurainakit.lock").
+PACKAGE_NAME = LuraminaKIT.__name__
+LOCK_FILE_NAME = f"{PACKAGE_NAME.lower()}.lock"
+__version__ = version(PACKAGE_NAME)
 
 
 def main(config: "Settings") -> None:
@@ -92,14 +99,14 @@ if __name__ == "__main__":
     lock_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        with SingleInstanceLock(lock_dir / "lurainakit.lock"):
+        with SingleInstanceLock(lock_dir / LOCK_FILE_NAME):
             main(config=conf)
     except Exception as err:
         crash = True
-        logger.error("App chrashed at %s -- %r", time.asctime(time.localtime()), err)
+        logger.error("App crashed at %s -- %r", time.asctime(time.localtime()), err)
 
     m_tac = time.perf_counter() - m_tic
-    logger.info("Ellapsed time: %s", round(m_tac, 3))
+    logger.info("Elapsed time: %s", round(m_tac, 3))
 
     if crash:
         sys.exit(1)

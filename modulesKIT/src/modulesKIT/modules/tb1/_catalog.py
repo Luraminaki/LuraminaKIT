@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Shared name-normalization, grid-rendering, and name-lookup helpers for tb1's
-catalogs (`characters`/`monsters`/`items`/`buddy`).
+"""Shared name-normalization, grid-rendering, and name-lookup helpers for tb1's catalogs.
 
-Each catalog was originally written independently and carried its own copy of
-these three pieces, byte-for-byte identical (`items.py`'s `_normalize` was the
-one exception -- it skipped the `Λ`-handling since no item name needs it, but
-applying that same handling there is harmless: it's simply a no-op for every
-item name). That duplication had a real cost, not just a stylistic one: the
-block-chunking fix for oversized listings (splitting a listing into multiple
-complete fenced blocks so Discord's message chunker never cuts through a code
-fence) had to be discovered once and then hand-applied three more times to catch
-up the other three files. Extracting the identical parts here means a future
+The catalogs are `characters`/`monsters`/`items`/`buddy`. Each catalog was originally
+written independently and carried its own copy of these three pieces, byte-for-byte
+identical (`items.py`'s `_normalize` was the one exception -- it skipped the
+`Λ`-handling since no item name needs it, but applying that same handling there is
+harmless: it's simply a no-op for every item name). That duplication had a real cost,
+not just a stylistic one: the block-chunking fix for oversized listings (splitting a
+listing into multiple complete fenced blocks so Discord's message chunker never cuts
+through a code fence) had to be discovered once and then hand-applied three more times
+to catch up the other three files. Extracting the identical parts here means a future
 fix like that only has to happen once.
 
 What's deliberately *not* here: rarity/type/category-indexing logic
@@ -25,9 +24,12 @@ truly identical got moved.
 """
 
 import re
-from typing import Generic, Protocol, TypeVar
+import unicodedata
+from typing import Protocol
 
 LAMBDA = "Λ"
+OMICRON = "Ο"  # Greek capital omicron (U+039F), not the Latin O
+_NON_ALNUM = re.compile(r"[^a-z0-9]")
 
 # Rarity grades, lowest to highest. Playable adventurers only span B-Z in
 # practice (D/C are generic recruitable mobs' territory), but the full scale is
@@ -45,27 +47,35 @@ GRID_WIDTH = 42
 MAX_ROWS_PER_BLOCK = 40
 
 
-def normalize(text: str) -> str:
+def normalize(text: str, omicron: str = "omicron") -> str:
     """Fold a name/query down to a bare lowercase alnum key for lookup.
 
     LuraminaKIT's command dispatcher splits arguments on whitespace and matches
     them positionally, so a user typing a multi-word name (or an awakened `Λ`
     form) would only ever have the first word arrive as a single-word param.
     Stripping every non-alphanumeric character sidesteps that entirely --
-    `JadeDragon` and `Jade Dragon` fold to the same key -- and `Λ` is spelled
-    out as `lambda` first so it survives that same stripping instead of being
-    dropped, keeping an awakened form distinguishable from its base one
-    (`bahl` vs `bahllambda`). Typing the literal `Λ` still works too, whether
-    or not it's glued onto the previous word, since it folds to the same
-    `lambda` text.
+    `JadeDragon` and `Jade Dragon` fold to the same key. Before stripping:
+
+    - `Λ` and `Ο` (Greek omicron) are spelled out, so the forms they mark stay
+      distinct from the base one (`bahl` vs `bahllambda`, `suoh` vs `suohomicron`);
+    - compatibility characters are decomposed (`Ⅱ` -> `II`), so `Suoh ΟⅡ` and
+      `Suoh Ο` don't fold to the same key;
+    - accents are dropped (`Nakupí` -> `nakupi`), so the name can be typed without them.
 
     Args:
         text: A stored name/category or a user-typed query.
+        omicron: Spelling of `Ο`. Catalogs also index each name with `"o"`, the
+            Latin letter users type on a keyboard (see `NameIndexedCatalog`).
 
     Returns:
         The normalized lookup key.
     """
-    return re.sub(r"[^a-z0-9]", "", text.strip().lower().replace(LAMBDA.lower(), "lambda"))
+    folded = unicodedata.normalize("NFKC", text).lower()
+    folded = folded.replace(LAMBDA.lower(), "lambda").replace(OMICRON.lower(), omicron)
+    without_accents = "".join(
+        char for char in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(char)
+    )
+    return _NON_ALNUM.sub("", without_accents)
 
 
 def render_grid(header: str, names: list[str]) -> str:
@@ -109,13 +119,13 @@ def render_grid(header: str, names: list[str]) -> str:
 class _Named(Protocol):
     """Structural type for any catalog entry with a `.name` -- see `NameIndexedCatalog`."""
 
-    name: str
+    @property
+    def name(self) -> str:
+        """Entry name (only read: frozen models and dataclasses qualify)."""
+        ...
 
 
-EntryT = TypeVar("EntryT", bound=_Named)
-
-
-class NameIndexedCatalog(Generic[EntryT]):
+class NameIndexedCatalog[EntryT: _Named]:
     """Base class providing name-keyed lookup, shared by every tb1 catalog.
 
     Subclasses call `super().__init__(entries)` after building their own
@@ -126,10 +136,32 @@ class NameIndexedCatalog(Generic[EntryT]):
     def __init__(self, entries: list[EntryT]) -> None:
         """Build the name -> entry index.
 
+        Each name is indexed under its exact key and, when it holds a Greek `Ο`, under
+        a loose key typed with a Latin `o` (`Suoh OII`). A loose key never shadows an
+        exact one, and a loose key shared by two names is left out (ambiguous).
+
         Args:
             entries: Every entry in this catalog.
+
+        Raises:
+            ValueError: If two entries fold to the same exact key: one of them could
+                never be looked up.
         """
-        self._by_key: dict[str, EntryT] = {normalize(entry.name): entry for entry in entries}
+        self._by_key: dict[str, EntryT] = {}
+        for entry in entries:
+            key = normalize(entry.name)
+            if key in self._by_key:
+                raise ValueError(
+                    f"{entry.name!r} and {self._by_key[key].name!r} share the lookup key {key!r}"
+                )
+            self._by_key[key] = entry
+
+        loose: dict[str, list[EntryT]] = {}
+        for entry in entries:
+            loose_key = normalize(entry.name, omicron="o")
+            if loose_key not in self._by_key:
+                loose.setdefault(loose_key, []).append(entry)
+        self._by_key.update({key: found[0] for key, found in loose.items() if len(found) == 1})
 
     def find(self, query: str) -> EntryT | None:
         """Resolve a user-typed name to its catalog entry.

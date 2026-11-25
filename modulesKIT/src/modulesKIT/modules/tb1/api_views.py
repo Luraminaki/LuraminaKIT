@@ -339,7 +339,7 @@ class TB1View(generic_api_views.GenericViews):
         return StandardResponse[str].fail(f"Unknown item or category: {query!r}")
 
     async def tb1buddy(self, query: str = "", filter2: str = "") -> StandardResponse[str]:
-        """List TB1 companions by rarity/type/Omicron tier (optionally two combined), or look one up by name.
+        """List TB1 companions by rarity/type/Omicron tier (up to two), or find one by name.
 
         Args:
             query: A rarity grade, wiki type, or Omicron tier to list, a
@@ -392,13 +392,22 @@ class TB1View(generic_api_views.GenericViews):
 
             axis, value = resolved
             if axis in axes:
+                axis_name = axis.rstrip("_")
                 return StandardResponse[str].fail(
-                    f"Both {value!r} and {axes[axis]!r} are a {axis.rstrip('_')} -- give at most one of each axis."
+                    f"Both {value!r} and {axes[axis]!r} are a {axis_name} -- give one per axis."
                 )
             axes[axis] = value
 
         if unresolved:
-            return StandardResponse[str].fail(f"Unknown rarity/type/Omicron tier: {unresolved!r}")
+            # LuraminaKIT hands every word after the first to the last parameter, so
+            # a multi-word name (`Healing Wand`) arrives split across both: it's a name
+            # lookup, not two filters.
+            entry = self.buddy_catalog.find(f"{query} {filter2}")
+            if entry is not None:
+                return StandardResponse[str].ok(self.buddy_catalog.render_entry(entry))
+            return StandardResponse[str].fail(
+                f"Unknown companion, rarity, type, or Omicron tier: {unresolved!r}"
+            )
 
         return StandardResponse[str].ok(self.buddy_catalog.render_filtered(**axes))
 

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Prevents two `LuraminaKIT` instances from running against the same Discord
-token at once.
+"""Prevents two `LuraminaKIT` instances from running against the same Discord token at once.
 
 Unlike a modulesKIT service (which binds a TCP port, so the OS itself refuses
 a second instance), the Discord client only makes outbound connections -- nothing
@@ -10,48 +9,85 @@ silent double-firing has actually happened (mismatched `.venv`/system-Python
 launches left old processes running), and was only caught by manually inspecting
 the process list -- this makes that failure loud instead of silent.
 
+The lock is an OS file lock (`flock` on POSIX, `msvcrt.locking` on Windows), not a
+PID check: the kernel releases it when the process ends, however it ends, so there
+is no stale lock to reclaim, no PID-reuse false positive, and no window between
+checking and taking the lock. The PID written in the file is only informative.
+
 @author: Luraminaki
 """
 
 import logging
 import os
-import subprocess
 import sys
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING
 
 if TYPE_CHECKING:
     import pathlib
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _lock_exclusively(file: IO[str]) -> None:
+        """Lock the file's first byte without waiting (`OSError` if it's held).
+
+        Args:
+            file: The lock file, opened for writing.
+        """
+        _ = file.seek(0)
+        msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+
+else:
+    import fcntl
+
+    def _lock_exclusively(file: IO[str]) -> None:
+        """Lock the whole file without waiting (`OSError` if it's held).
+
+        Args:
+            file: The lock file, opened for writing.
+        """
+        fcntl.flock(file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-def _pid_is_running(pid: int) -> bool:
-    """Check whether a process with `pid` currently exists.
+def _try_lock(file: IO[str]) -> bool:
+    """Take an exclusive, non-blocking lock on an open file.
 
     Args:
-        pid: Process ID to check.
+        file: The lock file, opened for writing.
 
     Returns:
-        `True` if a process with that PID is currently running.
+        `True` if the lock was taken, `False` if another process holds it.
     """
-    if sys.platform == "win32":
-        # `os.kill(pid, 0)` isn't a reliable existence check on Windows (signal 0
-        # isn't meaningfully supported there) -- shell out to `tasklist` instead.
-        result = subprocess.run(
-            ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, check=False
-        )
-        return str(pid) in result.stdout
-
     try:
-        os.kill(pid, 0)
+        _lock_exclusively(file)
     except OSError:
         return False
     return True
 
 
+def _holder(file: IO[str]) -> str:
+    """Read the PID the holder of the lock wrote, for the error message.
+
+    Args:
+        file: The lock file.
+
+    Returns:
+        The holder's PID, or `"unknown"` if it can't be read (Windows forbids
+        reading a locked region).
+    """
+    try:
+        _ = file.seek(0)
+        return file.read().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
 class SingleInstanceLock:
-    """A PID-file lock held for the process's lifetime, released on `__exit__`.
+    """An OS file lock held for the process's lifetime, released on `__exit__`.
 
     Usage:
         with SingleInstanceLock(path):
@@ -65,9 +101,10 @@ class SingleInstanceLock:
         """Prepare the lock, without acquiring it yet.
 
         Args:
-            path: Where to keep the PID file. Its parent directory must already exist.
+            path: The lock file. Its parent directory must already exist.
         """
         self.path: pathlib.Path = path
+        self._file: IO[str] | None = None
 
     def __enter__(self) -> "SingleInstanceLock":
         """Acquire the lock, aborting the process if another instance holds it.
@@ -75,31 +112,34 @@ class SingleInstanceLock:
         Returns:
             `self`, so the lock can be used as a context manager.
         """
-        if self.path.is_file():
-            existing_pid_text = self.path.read_text(encoding="utf-8").strip()
-            existing_pid = int(existing_pid_text) if existing_pid_text.isdigit() else None
-
-            if existing_pid is not None and _pid_is_running(existing_pid):
-                logger.error(
-                    "Another instance is already running (PID %s, lock file %s) -- aborting",
-                    existing_pid,
-                    self.path,
-                )
-                sys.exit(1)
-
-            logger.warning(
-                "Stale lock file %s (PID %s not running) -- reclaiming it",
+        # "a+" creates the file without truncating it: the holder's PID stays readable.
+        file = self.path.open("a+", encoding="utf-8")
+        if not _try_lock(file):
+            holder = _holder(file)
+            file.close()
+            logger.error(
+                "Another instance is already running (PID %s, lock file %s) -- aborting",
+                holder,
                 self.path,
-                existing_pid_text,
             )
+            sys.exit(1)
 
-        _ = self.path.write_text(str(os.getpid()), encoding="utf-8")
+        _ = file.seek(0)
+        _ = file.truncate()
+        _ = file.write(str(os.getpid()))
+        file.flush()
+        self._file = file
         return self
 
     def __exit__(self, *_exc_info: object) -> None:
-        """Release the lock by removing the PID file, if it's still ours."""
-        try:
-            if self.path.read_text(encoding="utf-8").strip() == str(os.getpid()):
-                self.path.unlink()
-        except OSError as err:
-            logger.warning("Could not remove lock file %s -- %r", self.path, err)
+        """Release the lock.
+
+        The file itself is kept: deleting it while another process waits to open it
+        would let two processes lock two different files of the same name.
+        """
+        if self._file is None:
+            return
+        _ = self._file.seek(0)
+        _ = self._file.truncate()
+        self._file.close()  # closing the file releases the OS lock
+        self._file = None

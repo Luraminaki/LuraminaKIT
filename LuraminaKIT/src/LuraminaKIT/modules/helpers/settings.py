@@ -13,7 +13,7 @@ import logging
 import pathlib
 
 import dotenv
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,8 @@ class BotParams(BaseModel):
 
     bot_name: str = ""
     activities: list[str] = []
-    cmd_prefix: str = ""
+    # Never empty: an empty prefix would make every message a command.
+    cmd_prefix: str = Field(default="!", min_length=1)
     modules_base_route: str = ""
     modules_api_routes: str = ""
 

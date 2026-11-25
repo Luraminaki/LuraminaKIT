@@ -204,7 +204,13 @@ class DiscordClient(discord.Client):
             text: The text to send; split via `chunk_message` if it's too long.
             files: Attachments to send alongside the first chunk, if any.
         """
-        for i, chunk in enumerate(chunk_message(text)):
+        chunks = chunk_message(text)
+        if not chunks:
+            if files:
+                _ = await channel.send(files=files)
+            return
+
+        for i, chunk in enumerate(chunks):
             # discord.py's `send` overloads don't accept `files=None` explicitly
             # (only omitting the kwarg entirely, or a real non-empty sequence) --
             # so this can't be one call with a `files=... if ... else None` ternary.
@@ -225,7 +231,8 @@ class DiscordClient(discord.Client):
             interaction: The slash command interaction to respond to.
             text: The text to send; split via `chunk_message` if it's too long.
         """
-        chunks = chunk_message(text)
+        # An interaction must be answered, so blank text still gets a visible reply.
+        chunks = chunk_message(text) or ["(empty response)"]
         _ = await interaction.response.send_message(chunks[0])
         for chunk in chunks[1:]:
             await interaction.followup.send(chunk)
