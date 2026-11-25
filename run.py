@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Starts every `auto_start`-enabled modulesKIT module in the background, then
 runs the LuraminaKIT bot in the foreground so its logs stream to this terminal.
 
@@ -33,9 +32,9 @@ if isinstance(sys.stdout, io.TextIOWrapper):
     sys.stdout.reconfigure(line_buffering=True)
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent
-MODULES_DIR = REPO_ROOT / 'modulesKIT'
-BOT_DIR = REPO_ROOT / 'LuraminaKIT'
-MODULES_CONFIG_FILE = MODULES_DIR / 'config.json'
+MODULES_DIR = REPO_ROOT / "modulesKIT"
+BOT_DIR = REPO_ROOT / "LuraminaKIT"
+MODULES_CONFIG_FILE = MODULES_DIR / "config.json"
 
 MODULE_STARTUP_DELAY_SECONDS = 3
 
@@ -46,7 +45,7 @@ def discover_auto_start_modules() -> list[str]:
     Returns:
         Names of every module whose config entry has `auto_start` unset or `true`.
     """
-    config = AppConfig.model_validate_json(MODULES_CONFIG_FILE.read_text(encoding='utf-8'))
+    config = AppConfig.model_validate_json(MODULES_CONFIG_FILE.read_text(encoding="utf-8"))
     return [name for name, entry in config.modules.items() if entry.auto_start]
 
 
@@ -59,7 +58,7 @@ def launch_module(name: str) -> subprocess.Popen[bytes]:
     Returns:
         The started process handle.
     """
-    script = MODULES_DIR / f'main_{name}.py'
+    script = MODULES_DIR / f"main_{name}.py"
     args = [sys.executable, str(script)]
 
     # Isolates the module from this console's Ctrl+C -- otherwise Windows
@@ -69,13 +68,22 @@ def launch_module(name: str) -> subprocess.Popen[bytes]:
     # Passed as separate branches (not a kwargs dict) since the two platforms'
     # flags have unrelated types (`int` vs `bool`) that a single dict can't
     # express cleanly for a type checker.
-    if sys.platform == 'win32':
-        return subprocess.Popen(args, cwd=str(MODULES_DIR), stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL,
-                                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    if sys.platform == "win32":
+        return subprocess.Popen(
+            args,
+            cwd=str(MODULES_DIR),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
 
-    return subprocess.Popen(args, cwd=str(MODULES_DIR), stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True)
+    return subprocess.Popen(
+        args,
+        cwd=str(MODULES_DIR),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
 
 
 def shutdown_modules(processes: dict[str, subprocess.Popen[bytes]]) -> None:
@@ -117,12 +125,14 @@ def main() -> int:
 
         dead = [name for name, proc in processes.items() if proc.poll() is not None]
         for name in dead:
-            print(f"  WARNING: module {name!r} already exited -- "
-                  + f"check modulesKIT/logs/main_{name}.log")
+            print(
+                f"  WARNING: module {name!r} already exited -- "
+                + f"check modulesKIT/logs/main_{name}.log"
+            )
 
     try:
         print("Starting LuraminaKIT bot (Ctrl+C to stop everything)...\n")
-        result = subprocess.run([sys.executable, str(BOT_DIR / 'main.py')], cwd=str(BOT_DIR))
+        result = subprocess.run([sys.executable, str(BOT_DIR / "main.py")], cwd=str(BOT_DIR))
         return result.returncode
     finally:
         if processes:
@@ -130,5 +140,5 @@ def main() -> int:
             shutdown_modules(processes)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

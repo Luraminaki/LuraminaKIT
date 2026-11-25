@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Mon Apr 21 13:47:01 2025
+"""Created on Mon Apr 21 13:47:01 2025
 
 @author: Luraminaki
 """
 
 import csv
-import time
+import linecache
+import logging
 import mmap
 import pathlib
 import random
-import linecache
-import logging
-import unidecode
-from collections.abc import Generator
-from typing import ClassVar, TYPE_CHECKING
+import time
+from typing import TYPE_CHECKING, ClassVar
 
+import unidecode
 from pydantic import BaseModel, ConfigDict
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from modulesKIT.modules.helpers.generic_config import AppConfig
 
 logger = logging.getLogger(__name__)
@@ -29,7 +28,10 @@ random.seed(int(time.time()))
 
 CWD = pathlib.Path.cwd()
 
-_DEFAULT_QUOTE_ARGS = {'quote': 'Nothing wrong with a man taking pleasure in his work.', 'author': 'John Doe'}
+_DEFAULT_QUOTE_ARGS = {
+    "quote": "Nothing wrong with a man taking pleasure in his work.",
+    "author": "John Doe",
+}
 
 
 class Quote(BaseModel):
@@ -43,7 +45,7 @@ class Quote(BaseModel):
         author: The quote's author.
     """
 
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra='ignore')
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore")
 
     quote: str
     author: str
@@ -64,8 +66,9 @@ class QuoteFileInfo(BaseModel):
 class AnyQuotes:
     """Picks random quotes from the CSV files configured for this module."""
 
-    def __init__(self, module_name: str | None = None,
-                 modules_config: 'AppConfig | None' = None) -> None:
+    def __init__(
+        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
+    ) -> None:
         """Index every CSV file for `module_name` under the configured data directory.
 
         Args:
@@ -76,20 +79,24 @@ class AnyQuotes:
             ValueError: If `module_name` or `modules_config` is missing.
         """
         if not modules_config or not module_name:
-            raise ValueError(f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}")
+            raise ValueError(
+                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
+            )
 
         self.module_name: str = module_name
         self.module_data: dict[str, str] = modules_config.modules[self.module_name].data
 
-        data_path: pathlib.Path = pathlib.Path(modules_config.directories.data_directory) / self.module_name
-        input_files: Generator[pathlib.Path] = data_path.glob('*.csv', case_sensitive=False)
+        data_path: pathlib.Path = (
+            pathlib.Path(modules_config.directories.data_directory) / self.module_name
+        )
+        input_files: Generator[pathlib.Path] = data_path.glob("*.csv", case_sensitive=False)
         self.q_data: dict[pathlib.Path, QuoteFileInfo] = {}
 
         for q_file in input_files:
             nbr_lines: int = 0
 
-            with q_file.open('r', encoding='utf-8') as qf:
-                reader = csv.reader(qf, delimiter=';')
+            with q_file.open("r", encoding="utf-8") as qf:
+                reader = csv.reader(qf, delimiter=";")
                 header = next(reader)
 
                 # `mmap` maps the file from byte 0 regardless of how far `csv.reader`
@@ -115,10 +122,14 @@ class AnyQuotes:
         Returns:
             The rendered quote string.
         """
-        template: str = self.module_data.get('template', '')
-        return (template.replace('<quote>', '\n- '.join(unidecode.unidecode(data_quote.quote).split(' - ')))
-                        .replace('<author>', unidecode.unidecode(data_quote.author))
-                        .replace('<source_file>', unidecode.unidecode(source_file)))
+        template: str = self.module_data.get("template", "")
+        return (
+            template.replace(
+                "<quote>", "\n- ".join(unidecode.unidecode(data_quote.quote).split(" - "))
+            )
+            .replace("<author>", unidecode.unidecode(data_quote.author))
+            .replace("<source_file>", unidecode.unidecode(source_file))
+        )
 
     def get_random_quote_from_csv(self) -> str:
         """Pick a random quote from a random indexed CSV file and render it.
@@ -128,18 +139,23 @@ class AnyQuotes:
         """
         if not self.q_data:
             logger.warning("Quote file folder is either empty or failed to be loaded")
-            return ''
+            return ""
 
         q_file, q_details = random.choice(list(self.q_data.items()))
         # `linecache` is 1-based over the raw file, where line 1 is always the
         # header (excluded from `nbr_lines`) -- draw from [2, nbr_lines + 1] to
         # land only on real data rows.
-        q_line: str = linecache.getline(str(q_file.absolute()),
-                                        random.randint(2, q_details.nbr_lines + 1)).rstrip('\r\n')
+        q_line: str = linecache.getline(
+            str(q_file.absolute()), random.randint(2, q_details.nbr_lines + 1)
+        ).rstrip("\r\n")
 
-        q_data_raw = {elem_type.lower(): elem
-                      for elem_type, elem in zip(q_details.header, q_line.split(';'))}
-        q_data = Quote(**q_data_raw) if q_data_raw.get('quote') and q_data_raw.get('author') else Quote(**_DEFAULT_QUOTE_ARGS)
+        q_data_raw = {
+            elem_type.lower(): elem for elem_type, elem in zip(q_details.header, q_line.split(";"))
+        }
+        q_data = (
+            Quote(**q_data_raw)
+            if q_data_raw.get("quote") and q_data_raw.get("author")
+            else Quote(**_DEFAULT_QUOTE_ARGS)
+        )
 
-        return self.pretty_quote(q_file.stem,
-                                 data_quote=q_data)
+        return self.pretty_quote(q_file.stem, data_quote=q_data)

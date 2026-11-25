@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """HTTP dispatch logic for calling a discovered command's route, kept separate
 from Discord API glue -- see `LuraminaKIT/HOWTO.md`. Command discovery lives in
 `command_discovery.py`, `/help` rendering in `command_help.py`, `/status`
@@ -8,18 +7,24 @@ rendering in `status_embed.py`.
 
 import logging
 import urllib.parse
+from typing import TYPE_CHECKING
 
-import aiohttp
-
-from contractsKIT import StatusFunction, ParamDescriptor
+from contractsKIT import StatusFunction
 from LuraminaKIT.modules.helpers import req_mngr
-from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
+
+if TYPE_CHECKING:
+    import aiohttp
+
+    from contractsKIT import ParamDescriptor
+    from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-def _match_params(query_params: list[ParamDescriptor], command_params: list[str]) -> dict[str, str]:
+def _match_params(
+    query_params: list["ParamDescriptor"], command_params: list[str]
+) -> dict[str, str]:
     """Match user-typed words to a command's declared params, positionally --
     except the *last* declared param, which absorbs every remaining word
     (rejoined with single spaces) instead of only the next one.
@@ -47,15 +52,19 @@ def _match_params(query_params: list[ParamDescriptor], command_params: list[str]
         if index >= len(command_params):
             break
         if index == last_index:
-            matched[param.name] = ' '.join(command_params[index:])
+            matched[param.name] = " ".join(command_params[index:])
         else:
             matched[param.name] = command_params[index]
 
     return matched
 
 
-async def process_command(session: aiohttp.ClientSession, base_route: str, command: CommandEntry,
-                          command_params: list[str]) -> str:
+async def process_command(
+    session: "aiohttp.ClientSession",
+    base_route: str,
+    command: "CommandEntry",
+    command_params: list[str],
+) -> str:
     """Call a discovered command's route, forwarding any user-supplied arguments.
 
     Args:
@@ -84,14 +93,18 @@ async def process_command(session: aiohttp.ClientSession, base_route: str, comma
     if resp.status != StatusFunction.SUCCESS:
         logger.error("Module %s: %s", command.name, resp.error)
         help_hint = f" -- see `/help path:{command.name}` for usage."
-        return (f"⚠️ `{command.name}` failed: {resp.error}{help_hint}" if resp.error
-                else f"⚠️ `{command.name}` failed.{help_hint}")
+        return (
+            f"⚠️ `{command.name}` failed: {resp.error}{help_hint}"
+            if resp.error
+            else f"⚠️ `{command.name}` failed.{help_hint}"
+        )
 
     return str(resp.data)
 
 
-async def fetch_attachments(session: aiohttp.ClientSession, base_route: str,
-                            command: CommandEntry) -> list[tuple[bytes, str]]:
+async def fetch_attachments(
+    session: "aiohttp.ClientSession", base_route: str, command: "CommandEntry"
+) -> list[tuple[bytes, str]]:
     """Fetch every one of a command's companion attachment files.
 
     Args:

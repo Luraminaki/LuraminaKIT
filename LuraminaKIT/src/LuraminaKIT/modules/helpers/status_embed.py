@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """`/status` reply rendering, kept separate from Discord API glue -- see
 `LuraminaKIT/HOWTO.md`. Independent of command discovery/dispatch/help -- this
 module only turns bot/host metrics into a `discord.Embed`.
 """
 
+from typing import TYPE_CHECKING
+
 import discord
 
-from LuraminaKIT.modules.helpers.host_metrics import GpuMetrics, HardwareInfo
+if TYPE_CHECKING:
+    from LuraminaKIT.modules.helpers.host_metrics import GpuMetrics, HardwareInfo
 
 
 def _format_uptime(seconds: float) -> str:
@@ -32,12 +34,20 @@ def _format_uptime(seconds: float) -> str:
         parts.append(f"{hours}h")
     parts.append(f"{minutes}m")
 
-    return ' '.join(parts)
+    return " ".join(parts)
 
 
-def build_status_embed(guild_count: int, commands_run: int, uptime_seconds: float, memory_mb: float,
-                       hardware: HardwareInfo, cpu_percent: float, cpu_temp_celsius: float | None,
-                       amd_gpu_temp_celsius: float | None, gpu_metrics: list[GpuMetrics]) -> discord.Embed:
+def build_status_embed(
+    guild_count: int,
+    commands_run: int,
+    uptime_seconds: float,
+    memory_mb: float,
+    hardware: "HardwareInfo",
+    cpu_percent: float,
+    cpu_temp_celsius: float | None,
+    amd_gpu_temp_celsius: float | None,
+    gpu_metrics: list["GpuMetrics"],
+) -> discord.Embed:
     """Build the `/status` reply as a Discord embed, grouped into Bot/CPU/RAM/GPU fields.
 
     Every host-metrics line is best-effort and omitted entirely when
@@ -60,27 +70,36 @@ def build_status_embed(guild_count: int, commands_run: int, uptime_seconds: floa
     Returns:
         A ready-to-send `discord.Embed`.
     """
-    embed = discord.Embed(title="LuraminaKIT status", color=discord.Color.blurple(),
-                          timestamp=discord.utils.utcnow())
+    embed = discord.Embed(
+        title="LuraminaKIT status", color=discord.Color.blurple(), timestamp=discord.utils.utcnow()
+    )
 
-    _ = embed.add_field(name="Bot",
-                        value='\n'.join([f"Uptime: {_format_uptime(uptime_seconds)}",
-                                         f"Commands run: {commands_run}",
-                                         f"Servers: {guild_count}",
-                                         f"Memory: {memory_mb:.1f} MB"]),
-                        inline=True)
+    _ = embed.add_field(
+        name="Bot",
+        value="\n".join(
+            [
+                f"Uptime: {_format_uptime(uptime_seconds)}",
+                f"Commands run: {commands_run}",
+                f"Servers: {guild_count}",
+                f"Memory: {memory_mb:.1f} MB",
+            ]
+        ),
+        inline=True,
+    )
 
     cpu_lines: list[str] = []
     if hardware.cpu_brand:
         cpu_lines.append(hardware.cpu_brand)
     if hardware.cpu_physical_cores and hardware.cpu_logical_cores:
-        cpu_lines.append(f"{hardware.cpu_physical_cores} cores / {hardware.cpu_logical_cores} threads")
+        cpu_lines.append(
+            f"{hardware.cpu_physical_cores} cores / {hardware.cpu_logical_cores} threads"
+        )
     if hardware.cpu_max_ghz:
         cpu_lines.append(f"Up to {hardware.cpu_max_ghz:.2f} GHz")
     cpu_lines.append(f"Load: {cpu_percent:.1f}%")
     if cpu_temp_celsius is not None:
         cpu_lines.append(f"Temp: {cpu_temp_celsius:.1f}°C")
-    _ = embed.add_field(name="CPU", value='\n'.join(cpu_lines), inline=True)
+    _ = embed.add_field(name="CPU", value="\n".join(cpu_lines), inline=True)
 
     _ = embed.add_field(name="RAM", value=f"{hardware.ram_total_gb:.1f} GB total", inline=True)
 
@@ -99,10 +118,12 @@ def build_status_embed(guild_count: int, commands_run: int, uptime_seconds: floa
         if gpu.vram_used_mb is not None and gpu.vram_total_mb is not None:
             details.append(f"{gpu.vram_used_mb / 1024:.1f}/{gpu.vram_total_mb / 1024:.1f} GB used")
 
-        value = header + ('\n' + ' · '.join(details) if details else '')
+        value = header + ("\n" + " · ".join(details) if details else "")
         _ = embed.add_field(name=field_name, value=value, inline=False)
 
     if amd_gpu_temp_celsius is not None:
-        _ = embed.add_field(name="GPU temp (AMD)", value=f"{amd_gpu_temp_celsius:.1f}°C", inline=True)
+        _ = embed.add_field(
+            name="GPU temp (AMD)", value=f"{amd_gpu_temp_celsius:.1f}°C", inline=True
+        )
 
     return embed

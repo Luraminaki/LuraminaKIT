@@ -1,22 +1,30 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Mon Apr 21 13:47:01 2025
+"""Created on Mon Apr 21 13:47:01 2025
 
 @author: Luraminaki
 """
 
 import logging
-
-from typing import Callable, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter
-from pydantic import BaseModel
 
-from contractsKIT import StandardResponse, ParamDescriptor, RouteDescriptor, ModuleManifest, CategoryHelp
+from contractsKIT import (
+    CategoryHelp,
+    ModuleManifest,
+    RouteDescriptor,
+    StandardResponse,
+)
 from modulesKIT.modules.helpers import command_help
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from pydantic import BaseModel
+
+    from contractsKIT import (
+        ParamDescriptor,
+    )
     from modulesKIT.modules.helpers.generic_config import AppConfig
 
 logger = logging.getLogger(__name__)
@@ -26,7 +34,9 @@ logger.setLevel(logging.INFO)
 class GenericViews:
     """Base class for a module's FastAPI views: owns its router and route manifest."""
 
-    def __init__(self, module_name: str, modules_config: 'AppConfig | None' = None, *args, **kwargs) -> None:
+    def __init__(
+        self, module_name: str, modules_config: "AppConfig | None" = None, *args, **kwargs
+    ) -> None:
         """Initialize the router and register the `/url-list` manifest route.
 
         Args:
@@ -40,21 +50,34 @@ class GenericViews:
         """
         self.module_name: str = module_name
         self.tokens: dict[str, str] = modules_config.tokens if modules_config else {}
-        self.module_description: str = (modules_config.modules[module_name].description
-                                        if modules_config and module_name in modules_config.modules else '')
+        self.module_description: str = (
+            modules_config.modules[module_name].description
+            if modules_config and module_name in modules_config.modules
+            else ""
+        )
         self.command_help: dict[str, command_help.CommandHelpEntry] = (
             command_help.load_command_help(module_name, modules_config.directories.data_directory)
-            if modules_config else {})
+            if modules_config
+            else {}
+        )
         self._routes: list[RouteDescriptor] = []
 
         self.api_router: APIRouter = APIRouter(prefix=f"/api/{module_name}", tags=["API"])
-        self.api_router.add_api_route("/url-list", self.get_all_urls, methods=['GET'])
+        self.api_router.add_api_route("/url-list", self.get_all_urls, methods=["GET"])
 
-    def add_route(self, path: str, endpoint: Callable[..., object], methods: list[str],
-                  description: str = '', response_model: type[BaseModel] | None = None,
-                  params: list[ParamDescriptor] | None = None,
-                  aliases: list[str] | None = None, name: str | None = None,
-                  attachment_paths: list[str] | None = None, timeout: float = 5.0) -> None:
+    def add_route(
+        self,
+        path: str,
+        endpoint: "Callable[..., object]",
+        methods: list[str],
+        description: str = "",
+        response_model: type["BaseModel"] | None = None,
+        params: list["ParamDescriptor"] | None = None,
+        aliases: list[str] | None = None,
+        name: str | None = None,
+        attachment_paths: list[str] | None = None,
+        timeout: float = 5.0,
+    ) -> None:
         """Register a route on the module's router and record it for `/url-list` advertisement.
 
         Kept as an explicit declaration (rather than introspecting FastAPI's route/dependant
@@ -98,40 +121,57 @@ class GenericViews:
                 instead of only surfacing downstream as a logged-and-skipped
                 collision when LuraminaKIT builds its command table.
         """
-        resolved_name = name or getattr(endpoint, '__name__', path)
+        resolved_name = name or getattr(endpoint, "__name__", path)
         for command_name in (resolved_name, *(aliases or [])):
-            if '.' in command_name and not command_name.startswith(f"{self.module_name}."):
-                raise ValueError(f"{self.__class__.__name__} -- command name/alias {command_name!r} contains a "
-                                 + f"dot but doesn't start with '{self.module_name}.' -- dotted commands must be "
-                                 + "namespaced under their own module's name")
+            if "." in command_name and not command_name.startswith(f"{self.module_name}."):
+                raise ValueError(
+                    f"{self.__class__.__name__} -- command name/alias {command_name!r} contains a "
+                    + f"dot but doesn't start with '{self.module_name}.' -- dotted commands must be "
+                    + "namespaced under their own module's name"
+                )
 
-        already_claimed = {claimed for route in self._routes for claimed in (route.name, *route.aliases)}
+        already_claimed = {
+            claimed for route in self._routes for claimed in (route.name, *route.aliases)
+        }
         for command_name in (resolved_name, *(aliases or [])):
             if command_name in already_claimed:
-                raise ValueError(f"{self.__class__.__name__} -- command name/alias {command_name!r} is already "
-                                 + "registered by another route on this view -- add_route was called twice with "
-                                 + "the same name/alias")
+                raise ValueError(
+                    f"{self.__class__.__name__} -- command name/alias {command_name!r} is already "
+                    + "registered by another route on this view -- add_route was called twice with "
+                    + "the same name/alias"
+                )
 
         help_entry = self.command_help.get(resolved_name)
         final_description = help_entry.summary if help_entry and help_entry.summary else description
 
         final_params = params or []
         if help_entry and help_entry.params:
-            final_params = [param.model_copy(update={'hint': help_entry.params.get(param.name, param.hint)})
-                            for param in final_params]
+            final_params = [
+                param.model_copy(update={"hint": help_entry.params.get(param.name, param.hint)})
+                for param in final_params
+            ]
 
-        self.api_router.add_api_route(path, endpoint, methods=methods,
-                                      description=final_description, response_model=response_model)
+        self.api_router.add_api_route(
+            path,
+            endpoint,
+            methods=methods,
+            description=final_description,
+            response_model=response_model,
+        )
 
-        self._routes.append(RouteDescriptor(path=f"/api/{self.module_name}{path}",
-                                            name=name or getattr(endpoint, '__name__', path),
-                                            description=final_description,
-                                            methods=methods,
-                                            query_params=final_params,
-                                            response_model=str(response_model) if response_model else None,
-                                            aliases=aliases or [],
-                                            attachment_paths=attachment_paths or [],
-                                            timeout=timeout))
+        self._routes.append(
+            RouteDescriptor(
+                path=f"/api/{self.module_name}{path}",
+                name=name or getattr(endpoint, "__name__", path),
+                description=final_description,
+                methods=methods,
+                query_params=final_params,
+                response_model=str(response_model) if response_model else None,
+                aliases=aliases or [],
+                attachment_paths=attachment_paths or [],
+                timeout=timeout,
+            )
+        )
 
     async def get_all_urls(self) -> StandardResponse[ModuleManifest]:
         """Advertise every route registered via `add_route`.
@@ -144,13 +184,21 @@ class GenericViews:
             # aren't a command at all -- they're a category-prefix explanation
             # (e.g. "tb1.special"), advertised separately from the per-route hints
             # `add_route` already merged in.
-            claimed_names = {claimed for route in self._routes for claimed in (route.name, *route.aliases)}
-            category_help = {key: CategoryHelp(summary=entry.summary, short=entry.short)
-                             for key, entry in self.command_help.items()
-                             if key not in claimed_names and (entry.summary or entry.short)}
+            claimed_names = {
+                claimed for route in self._routes for claimed in (route.name, *route.aliases)
+            }
+            category_help = {
+                key: CategoryHelp(summary=entry.summary, short=entry.short)
+                for key, entry in self.command_help.items()
+                if key not in claimed_names and (entry.summary or entry.short)
+            }
 
-            manifest = ModuleManifest(module_name=self.module_name, description=self.module_description,
-                                      routes=self._routes, category_help=category_help)
+            manifest = ModuleManifest(
+                module_name=self.module_name,
+                description=self.module_description,
+                routes=self._routes,
+                category_help=category_help,
+            )
         except Exception as err:
             logger.error("%r", err)
             return StandardResponse[ModuleManifest].fail(repr(err))

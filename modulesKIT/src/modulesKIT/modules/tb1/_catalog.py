@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Shared name-normalization, grid-rendering, and name-lookup helpers for tb1's
 catalogs (`characters`/`monsters`/`items`/`buddy`).
 
@@ -26,15 +25,14 @@ truly identical got moved.
 """
 
 import re
-
 from typing import Generic, Protocol, TypeVar
 
-LAMBDA = 'Λ'
+LAMBDA = "Λ"
 
 # Rarity grades, lowest to highest. Playable adventurers only span B-Z in
 # practice (D/C are generic recruitable mobs' territory), but the full scale is
 # kept here so sorting/rendering doesn't silently break if that ever changes.
-RARITY_ORDER: tuple[str, ...] = ('D', 'C', 'B', 'A', 'S', 'SS', 'Z')
+RARITY_ORDER: tuple[str, ...] = ("D", "C", "B", "A", "S", "SS", "Z")
 
 # Target character width for each tier/category's name grid -- picked to stay
 # readable in Discord's mobile code-block view (which doesn't wrap, only
@@ -67,7 +65,7 @@ def normalize(text: str) -> str:
     Returns:
         The normalized lookup key.
     """
-    return re.sub(r'[^a-z0-9]', '', text.strip().lower().replace(LAMBDA.lower(), 'lambda'))
+    return re.sub(r"[^a-z0-9]", "", text.strip().lower().replace(LAMBDA.lower(), "lambda"))
 
 
 def render_grid(header: str, names: list[str]) -> str:
@@ -95,11 +93,15 @@ def render_grid(header: str, names: list[str]) -> str:
     col_width = max(len(name) for name in ordered) + 2
     num_cols = max(1, GRID_WIDTH // col_width)
 
-    rows = [''.join(name.ljust(col_width) for name in ordered[i:i + num_cols]).rstrip()
-            for i in range(0, len(ordered), num_cols)]
+    rows = [
+        "".join(name.ljust(col_width) for name in ordered[i : i + num_cols]).rstrip()
+        for i in range(0, len(ordered), num_cols)
+    ]
 
-    blocks = ['\n'.join(rows[i:i + MAX_ROWS_PER_BLOCK]) for i in range(0, len(rows), MAX_ROWS_PER_BLOCK)]
-    fenced = '\n'.join(f"```\n{block}\n```" for block in blocks)
+    blocks = [
+        "\n".join(rows[i : i + MAX_ROWS_PER_BLOCK]) for i in range(0, len(rows), MAX_ROWS_PER_BLOCK)
+    ]
+    fenced = "\n".join(f"```\n{block}\n```" for block in blocks)
 
     return f"**{header}**\n{fenced}"
 
@@ -110,7 +112,7 @@ class _Named(Protocol):
     name: str
 
 
-EntryT = TypeVar('EntryT', bound=_Named)
+EntryT = TypeVar("EntryT", bound=_Named)
 
 
 class NameIndexedCatalog(Generic[EntryT]):

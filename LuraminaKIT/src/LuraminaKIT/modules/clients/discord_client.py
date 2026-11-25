@@ -1,30 +1,37 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Mon Nov 10 18:05:32 2025
+"""Created on Mon Nov 10 18:05:32 2025
 
 @author: Luraminaki
 """
 
+import asyncio
 import io
 import logging
 import time
-from typing import override
+from typing import TYPE_CHECKING, override
 
-import asyncio
 import aiohttp
 import discord
 import psutil
 from discord import app_commands
 
-from contractsKIT import StatusFunction, ModuleManifest
-from LuraminaKIT.modules.helpers import req_mngr, host_metrics
-from LuraminaKIT.modules.helpers.settings import Settings
-from LuraminaKIT.modules.helpers.message_chunking import chunk_message
-from LuraminaKIT.modules.helpers.command_discovery import CommandEntry, build_commands, log_message, parse_command
+from contractsKIT import ModuleManifest, StatusFunction
+from LuraminaKIT.modules.helpers import host_metrics, req_mngr
+from LuraminaKIT.modules.helpers.command_discovery import (
+    build_commands,
+    log_message,
+    parse_command,
+)
 from LuraminaKIT.modules.helpers.command_dispatch import fetch_attachments, process_command
 from LuraminaKIT.modules.helpers.command_help import build_help_text, suggest_command
+from LuraminaKIT.modules.helpers.message_chunking import chunk_message
+from LuraminaKIT.modules.helpers.settings import Settings
 from LuraminaKIT.modules.helpers.status_embed import build_status_embed
+
+if TYPE_CHECKING:
+    from LuraminaKIT.modules.helpers.command_discovery import (
+        CommandEntry,
+    )
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -64,7 +71,7 @@ class DiscordClient(discord.Client):
             **kwargs: Forwarded to `discord.Client`. `custom_config` (a `Settings`)
                 is popped out for this client's own use.
         """
-        self.custom_config: Settings = kwargs.get('custom_config', Settings())
+        self.custom_config: Settings = kwargs.get("custom_config", Settings())
 
         self.prefix: str = self.custom_config.bot_params.cmd_prefix
         self.commands: dict[str, CommandEntry] = {}
@@ -96,11 +103,17 @@ class DiscordClient(discord.Client):
         (called per-guild in `on_ready`) is what actually publishes them to
         Discord.
         """
-        @self.tree.command(name='help', description="List available commands.")
-        async def slash_help(interaction: discord.Interaction, path: str = '') -> None:
-            await self._send_interaction(interaction, build_help_text(self.commands, self.prefix, path.lower()))
 
-        @self.tree.command(name='status', description="Show uptime, commands run, memory/CPU/GPU usage, and server count.")
+        @self.tree.command(name="help", description="List available commands.")
+        async def slash_help(interaction: discord.Interaction, path: str = "") -> None:
+            await self._send_interaction(
+                interaction, build_help_text(self.commands, self.prefix, path.lower())
+            )
+
+        @self.tree.command(
+            name="status",
+            description="Show uptime, commands run, memory/CPU/GPU usage, and server count.",
+        )
         async def slash_status(interaction: discord.Interaction) -> None:
             uptime_seconds = time.monotonic() - self.start_time
             memory_mb = psutil.Process().memory_info().rss / (1024 * 1024)
@@ -112,17 +125,32 @@ class DiscordClient(discord.Client):
             # `/status` never needs chunking (it's always one bounded embed) --
             # send directly rather than through `_send_interaction`, which is
             # built for the arbitrarily-long plain-text replies `/help` produces.
-            embed = build_status_embed(len(self.guilds), self.commands_run, uptime_seconds, memory_mb,
-                                       hardware, cpu_percent, cpu_temp, amd_gpu_temp, gpu_metrics)
+            embed = build_status_embed(
+                len(self.guilds),
+                self.commands_run,
+                uptime_seconds,
+                memory_mb,
+                hardware,
+                cpu_percent,
+                cpu_temp,
+                amd_gpu_temp,
+                gpu_metrics,
+            )
             _ = await interaction.response.send_message(embed=embed)
 
-        @self.tree.command(name='reload', description="Re-poll every configured module for new/changed commands.")
+        @self.tree.command(
+            name="reload", description="Re-poll every configured module for new/changed commands."
+        )
         async def slash_reload(interaction: discord.Interaction) -> None:
             if interaction.user.id != self.owner_id:
-                _ = await interaction.response.send_message("Only the bot owner can run this.", ephemeral=True)
+                _ = await interaction.response.send_message(
+                    "Only the bot owner can run this.", ephemeral=True
+                )
                 return
             await self.get_modules()
-            _ = await interaction.response.send_message(f"Reloaded -- {len(self.commands)} command names/aliases known.")
+            _ = await interaction.response.send_message(
+                f"Reloaded -- {len(self.commands)} command names/aliases known."
+            )
 
     async def get_modules(self) -> None:
         """Poll every configured module's `/url-list` and (re)build `self.commands`.
@@ -133,13 +161,17 @@ class DiscordClient(discord.Client):
         Resetting first also avoids every already-known command falsely
         reporting a collision against its own previous registration.
         """
-        assert self.http_session is not None, "get_modules() called before setup_hook() opened http_session"
+        assert self.http_session is not None, (
+            "get_modules() called before setup_hook() opened http_session"
+        )
 
         self.commands = {}
 
         for module in self.custom_config.modules:
             logger.info("Loading module: %s", module.name)
-            api_route: str = f"{self.modules_base_route}:{module.port}{module.prefix}{self.modules_api_routes}"
+            api_route: str = (
+                f"{self.modules_base_route}:{module.port}{module.prefix}{self.modules_api_routes}"
+            )
 
             resp = await req_mngr.request(self.http_session, api_route)
 
@@ -153,13 +185,18 @@ class DiscordClient(discord.Client):
             # one's command/alias -- log and keep the first registration instead.
             for name, entry in build_commands(module.port, manifest).items():
                 if name in self.commands:
-                    logger.warning("Module %s: command/alias %r collides with one already registered by %s -- skipped",
-                                  module.name, name, self.commands[name].module_name)
+                    logger.warning(
+                        "Module %s: command/alias %r collides with one already registered by %s -- skipped",
+                        module.name,
+                        name,
+                        self.commands[name].module_name,
+                    )
                     continue
                 self.commands[name] = entry
 
-    async def _send(self, channel: discord.abc.Messageable, text: str,
-                    files: list[discord.File] | None = None) -> None:
+    async def _send(
+        self, channel: discord.abc.Messageable, text: str, files: list[discord.File] | None = None
+    ) -> None:
         """Send `text` to `channel`, splitting it into Discord-sized chunks first.
 
         Args:
@@ -206,7 +243,9 @@ class DiscordClient(discord.Client):
         index = 0
 
         while not self.is_closed():
-            await self.change_presence(activity=discord.Game(name=activities[index % len(activities)]))
+            await self.change_presence(
+                activity=discord.Game(name=activities[index % len(activities)])
+            )
             index += 1
             await asyncio.sleep(3600)  # task runs every 3600 seconds
 
@@ -250,7 +289,9 @@ class DiscordClient(discord.Client):
             synced = await self.tree.sync(guild=guild)
             logger.info("Synced %d slash command(s) to %s", len(synced), guild.name)
             logger.info("###############################################################")
-            logger.info("%s added to %s by %s at %s", self.user, guild.name, guild.owner, guild.me.joined_at)
+            logger.info(
+                "%s added to %s by %s at %s", self.user, guild.name, guild.owner, guild.me.joined_at
+            )
 
     async def on_message(self, message: discord.Message) -> None:
         """Dispatch an incoming Discord message to the matching command, if any.
@@ -276,19 +317,27 @@ class DiscordClient(discord.Client):
         command_name = command_name.lower()
 
         if command_name in self.commands:
-            assert self.http_session is not None, "on_message() fired before setup_hook() opened http_session"
+            assert self.http_session is not None, (
+                "on_message() fired before setup_hook() opened http_session"
+            )
 
             async with message.channel.typing():
                 command = self.commands[command_name]
-                resp = await process_command(self.http_session, self.modules_base_route, command, command_args)
+                resp = await process_command(
+                    self.http_session, self.modules_base_route, command, command_args
+                )
                 self.commands_run += 1
 
                 files = None
                 if command.attachment_paths:
-                    attachments = await fetch_attachments(self.http_session, self.modules_base_route, command)
+                    attachments = await fetch_attachments(
+                        self.http_session, self.modules_base_route, command
+                    )
                     if attachments:
-                        files = [discord.File(io.BytesIO(content), filename=filename)
-                                for content, filename in attachments]
+                        files = [
+                            discord.File(io.BytesIO(content), filename=filename)
+                            for content, filename in attachments
+                        ]
 
                 await self._send(message.channel, resp, files)
 
@@ -296,8 +345,10 @@ class DiscordClient(discord.Client):
             async with message.channel.typing():
                 suggestions = suggest_command(command_name, self.commands)
                 if suggestions:
-                    guesses = ', '.join(f'`{self.prefix}{name}`' for name in suggestions)
-                    text = f"Unknown command `{self.prefix}{command_name}` -- did you mean {guesses}?"
+                    guesses = ", ".join(f"`{self.prefix}{name}`" for name in suggestions)
+                    text = (
+                        f"Unknown command `{self.prefix}{command_name}` -- did you mean {guesses}?"
+                    )
                 else:
-                    text = 'Use `/help` or `@me`'
+                    text = "Use `/help` or `@me`"
                 await self._send(message.channel, text)

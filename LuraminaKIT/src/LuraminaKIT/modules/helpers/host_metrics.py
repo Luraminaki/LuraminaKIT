@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Best-effort host system metrics for `/status`.
 
 Every reading here degrades to `None`/`[]` rather than raising, on whatever
@@ -18,7 +17,6 @@ import logging
 import cpuinfo
 import psutil
 import pynvml
-
 from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
@@ -28,13 +26,13 @@ logger.setLevel(logging.INFO)
 # across the vendors this has actually been seen on (Intel `coretemp`, AMD
 # `k10temp`/`zenpower`). Linux-only -- `psutil` doesn't implement sensor
 # readings on Windows at all.
-_CPU_TEMP_SENSOR_KEYS = ('coretemp', 'k10temp', 'zenpower')
+_CPU_TEMP_SENSOR_KEYS = ("coretemp", "k10temp", "zenpower")
 # Same mechanism, for a discrete AMD GPU's own hwmon entry -- exposed because
 # the in-kernel `amdgpu` driver is a well-behaved Linux citizen that publishes
 # into the same sysfs tree as CPU sensors. This is the one AMD GPU reading
 # available without a vendor-specific dependency: hwmon doesn't expose power
 # draw or VRAM usage the way Nvidia's NVML does, only temperature.
-_AMD_GPU_TEMP_SENSOR_KEY = 'amdgpu'
+_AMD_GPU_TEMP_SENSOR_KEY = "amdgpu"
 
 
 class GpuMetrics(BaseModel):
@@ -90,7 +88,7 @@ def static_hardware_info() -> HardwareInfo:
     """
     cpu_brand: str | None = None
     try:
-        cpu_brand = cpuinfo.get_cpu_info().get('brand_raw')
+        cpu_brand = cpuinfo.get_cpu_info().get("brand_raw")
     except Exception as err:
         # `py-cpuinfo` has no documented exception surface (it shells out to
         # OS-specific tools internally) -- broad on purpose, this must never
@@ -100,11 +98,13 @@ def static_hardware_info() -> HardwareInfo:
     freq = psutil.cpu_freq()
     cpu_max_ghz = (freq.max or freq.current) / 1000 if freq else None
 
-    return HardwareInfo(cpu_brand=cpu_brand,
-                        cpu_physical_cores=psutil.cpu_count(logical=False),
-                        cpu_logical_cores=psutil.cpu_count(logical=True),
-                        cpu_max_ghz=cpu_max_ghz,
-                        ram_total_gb=psutil.virtual_memory().total / (1024 ** 3))
+    return HardwareInfo(
+        cpu_brand=cpu_brand,
+        cpu_physical_cores=psutil.cpu_count(logical=False),
+        cpu_logical_cores=psutil.cpu_count(logical=True),
+        cpu_max_ghz=cpu_max_ghz,
+        ram_total_gb=psutil.virtual_memory().total / (1024**3),
+    )
 
 
 def prime_cpu_load() -> None:
@@ -135,7 +135,7 @@ def cpu_temp_celsius() -> float | None:
         `psutil` doesn't support sensor readings on this OS (e.g. Windows) or
         none of the known sensor keys were present.
     """
-    sensors_fn = getattr(psutil, 'sensors_temperatures', None)
+    sensors_fn = getattr(psutil, "sensors_temperatures", None)
     if sensors_fn is None:
         return None
 
@@ -155,7 +155,7 @@ def amd_gpu_temp_celsius() -> float | None:
         The average across whatever `amdgpu` sensor entries matched, or
         `None` on any OS other than Linux, or if no AMD GPU is present.
     """
-    sensors_fn = getattr(psutil, 'sensors_temperatures', None)
+    sensors_fn = getattr(psutil, "sensors_temperatures", None)
     if sensors_fn is None:
         return None
 
@@ -219,8 +219,15 @@ def nvidia_gpu_metrics() -> list[GpuMetrics]:
                 vram_used = None
                 vram_total = None
 
-            metrics.append(GpuMetrics(name=name, temp_celsius=temp, power_watts=power,
-                                      vram_used_mb=vram_used, vram_total_mb=vram_total))
+            metrics.append(
+                GpuMetrics(
+                    name=name,
+                    temp_celsius=temp,
+                    power_watts=power,
+                    vram_used_mb=vram_used,
+                    vram_total_mb=vram_total,
+                )
+            )
 
         return metrics
     finally:

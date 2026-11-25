@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Module self-description: what a modulesKIT module advertises at its `/url-list` route."""
 
 from pydantic import BaseModel, Field
@@ -20,8 +19,8 @@ class ParamDescriptor(BaseModel):
 
     name: str
     required: bool
-    type_: str = 'str'
-    hint: str = ''
+    type_: str = "str"
+    hint: str = ""
 
 
 class RouteDescriptor(BaseModel):
@@ -52,7 +51,7 @@ class RouteDescriptor(BaseModel):
 
     path: str
     name: str
-    description: str = ''
+    description: str = ""
     methods: list[str] = []
     query_params: list[ParamDescriptor] = []
     response_model: str | None = None
@@ -73,8 +72,8 @@ class CategoryHelp(BaseModel):
             `modules.helpers.command_help` for how a module supplies these.
     """
 
-    summary: str = ''
-    short: str = ''
+    summary: str = ""
+    short: str = ""
 
 
 class ModuleManifest(BaseModel):
@@ -93,6 +92,6 @@ class ModuleManifest(BaseModel):
     """
 
     module_name: str
-    description: str = ''
+    description: str = ""
     routes: list[RouteDescriptor]
     category_help: dict[str, CategoryHelp] = {}

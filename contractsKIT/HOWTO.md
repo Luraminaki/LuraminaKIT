@@ -22,8 +22,8 @@ Example: adding an optional `latency_ms` to `StandardResponse`:
 class StandardResponse(BaseModel, Generic[T]):
     status: StatusFunction
     data: T | None = None
-    error: str = ''
-    latency_ms: float | None = None   # new, optional, defaults so existing callers don't break
+    error: str = ""
+    latency_ms: float | None = None  # new, optional, defaults so existing callers don't break
 ```
 
 Keep new fields **optional with a default** unless you're prepared to update every call site in both other projects in the same change — a required new field breaks every existing `StandardResponse[T].ok(...)`/`.fail(...)` call immediately.

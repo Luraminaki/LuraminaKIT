@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """TB1 character roster lookup, loaded from `data/tb1/characters.json`.
 
 `characters.json` was built by cross-referencing `chrdb_full.json` (the game's own
@@ -24,7 +23,6 @@ this same module -- rather than kept as a bare number.
 import json
 import logging
 import pathlib
-
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
@@ -57,8 +55,9 @@ class CharacterEntry(BaseModel):
 class CharacterCatalog(_catalog.NameIndexedCatalog[CharacterEntry]):
     """Loads the TB1 character roster from `characters.json`, keyed by display name."""
 
-    def __init__(self, module_name: str | None = None,
-                 modules_config: 'AppConfig | None' = None) -> None:
+    def __init__(
+        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
+    ) -> None:
         """Load this module's character data file.
 
         Args:
@@ -69,13 +68,20 @@ class CharacterCatalog(_catalog.NameIndexedCatalog[CharacterEntry]):
             ValueError: If `module_name` or `modules_config` is missing.
         """
         if not modules_config or not module_name:
-            raise ValueError(f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}")
+            raise ValueError(
+                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
+            )
 
-        data_path = pathlib.Path(modules_config.directories.data_directory) / module_name / 'characters.json'
-        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding='utf-8'))
+        data_path = (
+            pathlib.Path(modules_config.directories.data_directory)
+            / module_name
+            / "characters.json"
+        )
+        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding="utf-8"))
 
-        self.characters: list[CharacterEntry] = [CharacterEntry.model_validate({'name': name, **info})
-                                                 for name, info in raw.items()]
+        self.characters: list[CharacterEntry] = [
+            CharacterEntry.model_validate({"name": name, **info}) for name, info in raw.items()
+        ]
         super().__init__(self.characters)
 
         self._by_rarity: dict[str, list[str]] = {}
@@ -85,7 +91,9 @@ class CharacterCatalog(_catalog.NameIndexedCatalog[CharacterEntry]):
         # Rarities actually present in the loaded roster, highest first -- drives
         # the usage hint so it never advertises a grade (e.g. `D`/`C`) that would
         # just come back empty.
-        self.rarities_present: list[str] = [rarity for rarity in reversed(RARITY_ORDER) if rarity in self._by_rarity]
+        self.rarities_present: list[str] = [
+            rarity for rarity in reversed(RARITY_ORDER) if rarity in self._by_rarity
+        ]
 
     def find_rarity(self, query: str) -> str | None:
         """Resolve a user-typed rarity grade, case-insensitively.
@@ -106,12 +114,16 @@ class CharacterCatalog(_catalog.NameIndexedCatalog[CharacterEntry]):
         Returns:
             Markdown-formatted usage text listing the rarities in use.
         """
-        rarities = ', '.join(f"`{rarity}`" for rarity in self.rarities_present)
-        return '\n'.join(["**Terra Battle Characters**",
-                          "Specify a rarity grade or a character name:",
-                          f"- `!tb1.char <rarity>` -- lists that tier, e.g. `!tb1.char Z` (grades in use: {rarities})",
-                          "- `!tb1.char <name>` -- looks up a character's wiki page, e.g. `!tb1.char JadeDragon` (spaces/apostrophes optional)",
-                          "- `!tb1.char random` -- looks up a random character"])
+        rarities = ", ".join(f"`{rarity}`" for rarity in self.rarities_present)
+        return "\n".join(
+            [
+                "**Terra Battle Characters**",
+                "Specify a rarity grade or a character name:",
+                f"- `!tb1.char <rarity>` -- lists that tier, e.g. `!tb1.char Z` (grades in use: {rarities})",
+                "- `!tb1.char <name>` -- looks up a character's wiki page, e.g. `!tb1.char JadeDragon` (spaces/apostrophes optional)",
+                "- `!tb1.char random` -- looks up a random character",
+            ]
+        )
 
     def render_tier(self, rarity: str) -> str:
         """Render one rarity tier's characters as a name grid.
@@ -135,6 +147,6 @@ class CharacterCatalog(_catalog.NameIndexedCatalog[CharacterEntry]):
             Markdown-formatted character info: name, rarity, and a wiki link
             left unmasked so Discord auto-embeds a preview of the page.
         """
-        return '\n'.join([f"## **{entry.name}**",
-                          f"-# Rarity {entry.rarity}",
-                          f"- [Wiki Content]({entry.link})"])
+        return "\n".join(
+            [f"## **{entry.name}**", f"-# Rarity {entry.rarity}", f"- [Wiki Content]({entry.link})"]
+        )

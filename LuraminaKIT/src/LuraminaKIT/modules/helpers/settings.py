@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Typed configuration for LuraminaKIT.
+"""Typed configuration for LuraminaKIT.
 
 Values come from two layers, merged together: environment variables / a `.env`
 file (secrets such as the Discord token) as the base, overridden by a JSON config
@@ -14,9 +12,9 @@ import json
 import logging
 import pathlib
 
+import dotenv
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings
-import dotenv
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -47,11 +45,11 @@ class BotParams(BaseModel):
         modules_api_routes: Path suffix appended to reach a module's `/url-list` route.
     """
 
-    bot_name: str = ''
+    bot_name: str = ""
     activities: list[str] = []
-    cmd_prefix: str = ''
-    modules_base_route: str = ''
-    modules_api_routes: str = ''
+    cmd_prefix: str = ""
+    modules_base_route: str = ""
+    modules_api_routes: str = ""
 
 
 class Settings(BaseSettings):
@@ -68,7 +66,7 @@ class Settings(BaseSettings):
         modules: modulesKIT modules to poll for commands.
     """
 
-    discord_token: str = ''
+    discord_token: str = ""
     bot_params: BotParams = BotParams()
     modules: list[ModuleEntry] = []
 
@@ -104,10 +102,12 @@ def load_env_variables(env_file: pathlib.Path) -> None:
     if env_file.is_file():
         _ = dotenv.load_dotenv(env_file, override=False)
     else:
-        logger.warning("No .env file found at %s -- Skipping loading environment variables", env_file)
+        logger.warning(
+            "No .env file found at %s -- Skipping loading environment variables", env_file
+        )
 
 
-def load_config_file(path: 'str | pathlib.Path') -> dict[str, object]:
+def load_config_file(path: "str | pathlib.Path") -> dict[str, object]:
     """Read and parse a JSON config-override file.
 
     Args:
@@ -123,7 +123,7 @@ def load_config_file(path: 'str | pathlib.Path') -> dict[str, object]:
     config_path = pathlib.Path(path).expanduser().resolve()
     if not config_path.is_file():
         raise FileNotFoundError(f"Config file not found: {config_path}")
-    return json.loads(config_path.read_text(encoding='utf-8'))
+    return json.loads(config_path.read_text(encoding="utf-8"))
 
 
 def load_valid_config(custom_config: dict[str, object] | None = None) -> Settings:

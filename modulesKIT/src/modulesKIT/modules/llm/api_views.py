@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-@author: Luraminaki
-"""
+"""@author: Luraminaki"""
 
 import logging
-
 from typing import TYPE_CHECKING
 
 import aiohttp
 
-from contractsKIT import StandardResponse, ParamDescriptor
+from contractsKIT import ParamDescriptor, StandardResponse
 from modulesKIT.modules.helpers import generic_api_views
 from modulesKIT.modules.llm import llm_client
 
@@ -24,7 +20,7 @@ logger.setLevel(logging.INFO)
 class LlmView(generic_api_views.GenericViews):
     """Exposes the `/chat` route backed by `llm_client.LlmClient`."""
 
-    def __init__(self, modules_config: 'AppConfig | None' = None, *args, **kwargs) -> None:
+    def __init__(self, modules_config: "AppConfig | None" = None, *args, **kwargs) -> None:
         """Load this module's completion-server settings and register `/chat`.
 
         Args:
@@ -35,13 +31,15 @@ class LlmView(generic_api_views.GenericViews):
         super().__init__(*args, modules_config=modules_config, **kwargs)
 
         self.client: llm_client.LlmClient = llm_client.LlmClient(self.module_name, modules_config)
-        self.add_route("/chat",
-                       self.chat,
-                       methods=['GET'],
-                       response_model=StandardResponse[str],
-                       name='llm.chat',
-                       params=[ParamDescriptor(name='prompt', required=True)],
-                       timeout=self.client.timeout)
+        self.add_route(
+            "/chat",
+            self.chat,
+            methods=["GET"],
+            response_model=StandardResponse[str],
+            name="llm.chat",
+            params=[ParamDescriptor(name="prompt", required=True)],
+            timeout=self.client.timeout,
+        )
 
     async def chat(self, prompt: str) -> StandardResponse[str]:
         """Send `prompt` to the configured completion server.
@@ -61,8 +59,10 @@ class LlmView(generic_api_views.GenericViews):
             # exception repr is full of socket/proxy internals that mean nothing
             # to a Discord user; a clean, actionable message is worth the special case.
             logger.error("Completion server unreachable at %s -- %r", self.client.base_url, err)
-            return StandardResponse[str].fail(f"Can't reach the completion server at {self.client.base_url} "
-                                              + "-- is it running?")
+            return StandardResponse[str].fail(
+                f"Can't reach the completion server at {self.client.base_url} "
+                + "-- is it running?"
+            )
         except aiohttp.ClientError as err:
             logger.error("Completion server request failed -- %r", err)
             return StandardResponse[str].fail(f"Completion server request failed: {err!r}")

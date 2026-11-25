@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """TB1 pact-roll simulator, ported from hisobot's `tb1roll.js`.
 
 Rates and unit pools come from `data/tb1/pact.json` (community-estimated,
@@ -23,9 +22,8 @@ import json
 import logging
 import pathlib
 import random
-
 from collections import Counter
-from typing import cast, ClassVar, TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from pydantic import BaseModel, ConfigDict
 
@@ -62,7 +60,7 @@ class PactPool(BaseModel):
     specials: dict[str, dict[str, list[str]]]
 
     @classmethod
-    def from_file(cls, path: pathlib.Path) -> 'PactPool':
+    def from_file(cls, path: pathlib.Path) -> "PactPool":
         """Load and reshape `pact.json` into a `PactPool`.
 
         `units` in the source file mixes the 5 base rarity tiers with the PoF and
@@ -78,15 +76,17 @@ class PactPool(BaseModel):
         # the PoF/special-pact overlays nest one level deeper (rarity -> names) --
         # a real heterogeneous dict, not just an under-annotated uniform one, so
         # each access below is cast to the shape that key is actually known to have.
-        raw: dict[str, object] = json.loads(path.read_text(encoding='utf-8'))
-        units_raw = cast(dict[str, 'list[str] | dict[str, list[str]]'], raw['units'])
+        raw: dict[str, object] = json.loads(path.read_text(encoding="utf-8"))
+        units_raw = cast("dict[str, list[str] | dict[str, list[str]]]", raw["units"])
         overlay_keys = [key for key in units_raw if key not in BASE_TIERS and key != POF_KEY]
 
-        return cls(rarities=cast(list[str], raw['rarities']),
-                   rates=cast(dict[str, dict[str, float]], raw['rates']),
-                   base_units={tier: cast(list[str], units_raw[tier]) for tier in BASE_TIERS},
-                   pact_of_fellowship=cast(dict[str, list[str]], units_raw[POF_KEY]),
-                   specials={key: cast(dict[str, list[str]], units_raw[key]) for key in overlay_keys})
+        return cls(
+            rarities=cast("list[str]", raw["rarities"]),
+            rates=cast("dict[str, dict[str, float]]", raw["rates"]),
+            base_units={tier: cast("list[str]", units_raw[tier]) for tier in BASE_TIERS},
+            pact_of_fellowship=cast("dict[str, list[str]]", units_raw[POF_KEY]),
+            specials={key: cast("dict[str, list[str]]", units_raw[key]) for key in overlay_keys},
+        )
 
 
 class PulledUnit(BaseModel):
@@ -121,8 +121,9 @@ class RollResult(BaseModel):
 class PactRoller:
     """Simulates TB1 pact rolls against the community-estimated rates in `pact.json`."""
 
-    def __init__(self, module_name: str | None = None,
-                 modules_config: 'AppConfig | None' = None) -> None:
+    def __init__(
+        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
+    ) -> None:
         """Load this module's pact data file.
 
         Args:
@@ -133,9 +134,13 @@ class PactRoller:
             ValueError: If `module_name` or `modules_config` is missing.
         """
         if not modules_config or not module_name:
-            raise ValueError(f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}")
+            raise ValueError(
+                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
+            )
 
-        data_path = pathlib.Path(modules_config.directories.data_directory) / module_name / 'pact.json'
+        data_path = (
+            pathlib.Path(modules_config.directories.data_directory) / module_name / "pact.json"
+        )
         self.pact: PactPool = PactPool.from_file(data_path)
 
     def _build_pool(self, pof: bool) -> dict[str, list[str]]:
@@ -147,7 +152,9 @@ class PactRoller:
         Returns:
             Rarity -> candidate unit names for this roll.
         """
-        pool: dict[str, list[str]] = {tier: list(names) for tier, names in self.pact.base_units.items()}
+        pool: dict[str, list[str]] = {
+            tier: list(names) for tier, names in self.pact.base_units.items()
+        }
 
         if pof:
             for tier, pof_units in self.pact.pact_of_fellowship.items():
@@ -211,9 +218,16 @@ class PactRoller:
             rarity, unit = self._pull_once(rates, pool)
             tallies.setdefault(rarity, Counter())[unit] += 1
 
-        return [RollResult(rarity=rarity,
-                           units=[PulledUnit(name=name, count=count) for name, count in tallies[rarity].items()])
-                for rarity in self.pact.rarities if rarity in tallies]
+        return [
+            RollResult(
+                rarity=rarity,
+                units=[
+                    PulledUnit(name=name, count=count) for name, count in tallies[rarity].items()
+                ],
+            )
+            for rarity in self.pact.rarities
+            if rarity in tallies
+        ]
 
     def render(self, results: list[RollResult]) -> str:
         """Render roll results as markdown text.
@@ -227,10 +241,16 @@ class PactRoller:
         if not results:
             return "No pulls simulated."
 
-        lines = [f"**{result.rarity} ({result.total})**: " +
-                ', '.join(f"{unit.name} ({unit.count})" for unit in result.units)
-                for result in results]
+        lines = [
+            f"**{result.rarity} ({result.total})**: "
+            + ", ".join(f"{unit.name} ({unit.count})" for unit in result.units)
+            for result in results
+        ]
 
-        return '\n'.join(["**Terra Battle Pact Simulation**",
-                          *lines,
-                          "*NOTE: These pulls are not binding or guaranteed!*"])
+        return "\n".join(
+            [
+                "**Terra Battle Pact Simulation**",
+                *lines,
+                "*NOTE: These pulls are not binding or guaranteed!*",
+            ]
+        )

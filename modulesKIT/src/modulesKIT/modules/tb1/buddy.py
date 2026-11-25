@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """TB1 companion ("buddy") catalog lookup, loaded from `data/tb1/buddy.json`.
 
 Companion rarity/name comes from the game's own `buddydb_full.json` dump (497
@@ -46,7 +45,6 @@ need) still isn't shared.
 import json
 import logging
 import pathlib
-
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
@@ -89,7 +87,7 @@ class BuddyEntry(BaseModel):
     name: str
     rarity: str
     link: str
-    type_: str | None = Field(default=None, alias='type')
+    type_: str | None = Field(default=None, alias="type")
     attribute: str | None = None
     omicron: bool = False
     omicron_tier: str | None = None
@@ -105,18 +103,19 @@ def _omicron_tier(name: str) -> str:
         `"Omicron III"` or `"Omicron II"` if the name has that Roman-numeral
         suffix, else `"Omicron I"` for the plain `Ο`/`O` suffix.
     """
-    if 'Ⅲ' in name:
-        return 'Omicron III'
-    if 'Ⅱ' in name:
-        return 'Omicron II'
-    return 'Omicron I'
+    if "Ⅲ" in name:
+        return "Omicron III"
+    if "Ⅱ" in name:
+        return "Omicron II"
+    return "Omicron I"
 
 
 class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
     """Loads the TB1 companion catalog from `buddy.json`, keyed by display name."""
 
-    def __init__(self, module_name: str | None = None,
-                 modules_config: 'AppConfig | None' = None) -> None:
+    def __init__(
+        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
+    ) -> None:
         """Load this module's companion data file.
 
         Args:
@@ -127,13 +126,18 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
             ValueError: If `module_name` or `modules_config` is missing.
         """
         if not modules_config or not module_name:
-            raise ValueError(f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}")
+            raise ValueError(
+                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
+            )
 
-        data_path = pathlib.Path(modules_config.directories.data_directory) / module_name / 'buddy.json'
-        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding='utf-8'))
+        data_path = (
+            pathlib.Path(modules_config.directories.data_directory) / module_name / "buddy.json"
+        )
+        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding="utf-8"))
 
-        self.buddies: list[BuddyEntry] = [BuddyEntry.model_validate({'name': name, **info})
-                                          for name, info in raw.items()]
+        self.buddies: list[BuddyEntry] = [
+            BuddyEntry.model_validate({"name": name, **info}) for name, info in raw.items()
+        ]
         super().__init__(self.buddies)
 
         self._by_rarity: dict[str, list[str]] = {}
@@ -158,12 +162,17 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
                 self._by_type.setdefault(key, []).append(entry.name)
                 self._type_labels[key] = entry.type_
 
-        self.rarities_present: list[str] = [rarity for rarity in reversed(RARITY_ORDER) if rarity in self._by_rarity]
+        self.rarities_present: list[str] = [
+            rarity for rarity in reversed(RARITY_ORDER) if rarity in self._by_rarity
+        ]
         # Declaration order (wiki's own, roughly weapon-shaped-first) reads
         # better here than an alphabetical sort would.
         self.types_present: list[str] = list(self._type_labels.values())
-        self.omicron_tiers_present: list[str] = [self._omicron_tier_labels[key] for key in
-                                                 ('omicroni', 'omicronii', 'omicroniii') if key in self._omicron_tier_labels]
+        self.omicron_tiers_present: list[str] = [
+            self._omicron_tier_labels[key]
+            for key in ("omicroni", "omicronii", "omicroniii")
+            if key in self._omicron_tier_labels
+        ]
 
     def find_rarity(self, query: str) -> str | None:
         """Resolve a user-typed rarity grade, case-insensitively.
@@ -216,15 +225,15 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
         """
         rarity = self.find_rarity(query)
         if rarity is not None:
-            return ('rarity', rarity)
+            return ("rarity", rarity)
 
         type_ = self.find_type(query)
         if type_ is not None:
-            return ('type_', type_)
+            return ("type_", type_)
 
         tier = self.find_omicron_tier(query)
         if tier is not None:
-            return ('omicron_tier', tier)
+            return ("omicron_tier", tier)
 
         return None
 
@@ -235,17 +244,21 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
             Markdown-formatted usage text listing the rarities, types, and
             Omicron tiers in use.
         """
-        rarities = ', '.join(f"`{rarity}`" for rarity in self.rarities_present)
-        types = ', '.join(f"`{type_}`" for type_ in self.types_present)
-        tiers = ', '.join(f"`{tier}`" for tier in self.omicron_tiers_present)
-        return '\n'.join(["**Terra Battle Companions**",
-                          "Specify a rarity grade, a wiki type, an Omicron tier, or a companion name:",
-                          f"- `!tb1.buddy <rarity>` -- lists that tier, e.g. `!tb1.buddy Z` (grades in use: {rarities})",
-                          f"- `!tb1.buddy <type>` -- lists that type, e.g. `!tb1.buddy Sword` (types in use: {types})",
-                          f"- `!tb1.buddy <tier>` -- lists that Omicron tier, e.g. `!tb1.buddy OmicronII` (tiers in use: {tiers})",
-                          "- `!tb1.buddy <rarity/type/tier> <rarity/type/tier>` -- combine two of the above to narrow further, e.g. `!tb1.buddy Z Sword`",
-                          "- `!tb1.buddy <name>` -- looks up a companion's wiki page, e.g. `!tb1.buddy HealingWand` (spaces optional)",
-                          "- `!tb1.buddy random` -- looks up a random companion"])
+        rarities = ", ".join(f"`{rarity}`" for rarity in self.rarities_present)
+        types = ", ".join(f"`{type_}`" for type_ in self.types_present)
+        tiers = ", ".join(f"`{tier}`" for tier in self.omicron_tiers_present)
+        return "\n".join(
+            [
+                "**Terra Battle Companions**",
+                "Specify a rarity grade, a wiki type, an Omicron tier, or a companion name:",
+                f"- `!tb1.buddy <rarity>` -- lists that tier, e.g. `!tb1.buddy Z` (grades in use: {rarities})",
+                f"- `!tb1.buddy <type>` -- lists that type, e.g. `!tb1.buddy Sword` (types in use: {types})",
+                f"- `!tb1.buddy <tier>` -- lists that Omicron tier, e.g. `!tb1.buddy OmicronII` (tiers in use: {tiers})",
+                "- `!tb1.buddy <rarity/type/tier> <rarity/type/tier>` -- combine two of the above to narrow further, e.g. `!tb1.buddy Z Sword`",
+                "- `!tb1.buddy <name>` -- looks up a companion's wiki page, e.g. `!tb1.buddy HealingWand` (spaces optional)",
+                "- `!tb1.buddy random` -- looks up a random companion",
+            ]
+        )
 
     def _render_or_require_filter(self, label: str, names: list[str]) -> str:
         """Render a single-axis listing, or ask for a second filter if it's too big.
@@ -267,8 +280,12 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
         if len(grid) <= _SAFE_LENGTH:
             return grid
 
-        return '\n'.join([f"**{label}** has {len(names)} companions -- too many for one message on its own.",
-                          f"Add a second rarity/type/Omicron-tier filter to narrow it down, e.g. `!tb1.buddy {label} <rarity/type/tier>`."])
+        return "\n".join(
+            [
+                f"**{label}** has {len(names)} companions -- too many for one message on its own.",
+                f"Add a second rarity/type/Omicron-tier filter to narrow it down, e.g. `!tb1.buddy {label} <rarity/type/tier>`.",
+            ]
+        )
 
     def render_tier(self, rarity: str) -> str:
         """Render one rarity tier's companions as a name grid.
@@ -303,8 +320,9 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
         """
         return self._render_or_require_filter(tier, self._by_omicron_tier[_catalog.normalize(tier)])
 
-    def render_filtered(self, rarity: str | None = None, type_: str | None = None,
-                        omicron_tier: str | None = None) -> str:
+    def render_filtered(
+        self, rarity: str | None = None, type_: str | None = None, omicron_tier: str | None = None
+    ) -> str:
         """Render companions matching every given axis (an AND filter across up to 3).
 
         Scans the full roster (unlike `render_tier`/`render_type`, which work
@@ -320,12 +338,15 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
         Returns:
             Markdown-formatted matching-companion grid, or a "no matches" message.
         """
-        matches = [entry.name for entry in self.buddies
-                   if (rarity is None or entry.rarity == rarity)
-                   and (type_ is None or entry.type_ == type_)
-                   and (omicron_tier is None or entry.omicron_tier == omicron_tier)]
+        matches = [
+            entry.name
+            for entry in self.buddies
+            if (rarity is None or entry.rarity == rarity)
+            and (type_ is None or entry.type_ == type_)
+            and (omicron_tier is None or entry.omicron_tier == omicron_tier)
+        ]
 
-        label = ' + '.join(part for part in (rarity, type_, omicron_tier) if part is not None)
+        label = " + ".join(part for part in (rarity, type_, omicron_tier) if part is not None)
         if not matches:
             return f"No companions match **{label}**."
 
@@ -350,6 +371,6 @@ class BuddyCatalog(_catalog.NameIndexedCatalog[BuddyEntry]):
         if entry.omicron:
             tags.append("Omicron")
 
-        return '\n'.join([f"## **{entry.name}**",
-                          f"-# {' | '.join(tags)}",
-                          f"- [Wiki Content]({entry.link})"])
+        return "\n".join(
+            [f"## **{entry.name}**", f"-# {' | '.join(tags)}", f"- [Wiki Content]({entry.link})"]
+        )

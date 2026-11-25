@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Typed configuration for modulesKIT, loaded once from config.json.
+"""Typed configuration for modulesKIT, loaded once from config.json.
 
 @author: Luraminaki
 """
@@ -34,7 +32,7 @@ class ModuleConfig(BaseModel):
     """
 
     port: int
-    description: str = ''
+    description: str = ""
     data: dict[str, str] = {}
     auto_start: bool = True
 
@@ -52,4 +50,4 @@ class AppConfig(BaseModel):
     directories: DirectoriesConfig
     tokens: dict[str, str] = {}
     modules: dict[str, ModuleConfig]
-    version: str = ''
+    version: str = ""

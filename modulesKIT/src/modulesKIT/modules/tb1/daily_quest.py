@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """TB1 daily-quest rotation forecast.
 
 The 41-day rotation, its epoch, and the quest-name mapping below are ported from
@@ -11,8 +10,7 @@ exactly.
 """
 
 import logging
-
-from datetime import date, datetime, timedelta, UTC
+from datetime import UTC, date, datetime, timedelta
 
 from pydantic import BaseModel
 
@@ -146,7 +144,9 @@ class DailyQuestSchedule:
             ValueError: If `days` is out of range.
         """
         if not MIN_FORECAST_DAYS <= days <= MAX_FORECAST_DAYS:
-            raise ValueError(f"days must be between {MIN_FORECAST_DAYS} and {MAX_FORECAST_DAYS}, got {days}")
+            raise ValueError(
+                f"days must be between {MIN_FORECAST_DAYS} and {MAX_FORECAST_DAYS}, got {days}"
+            )
 
         today = datetime.now(UTC).date()
         entries: list[DailyQuestForecastEntry] = []
@@ -169,4 +169,4 @@ class DailyQuestSchedule:
             Markdown-formatted forecast, one line per day.
         """
         lines = [f"**{entry.label}**: {entry.quest_1} / {entry.quest_2}" for entry in entries]
-        return '\n'.join(["**TB1 Daily Quest Forecast (UTC)**", *lines])
+        return "\n".join(["**TB1 Daily Quest Forecast (UTC)**", *lines])

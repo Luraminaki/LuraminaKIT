@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Typo suggestions and `/help` reply rendering, kept separate from Discord API
 glue -- see `LuraminaKIT/HOWTO.md`.
 """
 
 import difflib
+from typing import TYPE_CHECKING
 
-from contractsKIT import ParamDescriptor
-from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
+if TYPE_CHECKING:
+    from contractsKIT import ParamDescriptor
+    from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 
 # Hard cap on a category's *short* hint (its line in a parent listing) -- a
 # safety net, not the primary control: short hints are meant to be
@@ -15,10 +16,10 @@ from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 # guarantees a tree listing stays bounded even if one isn't. Doesn't apply to
 # the full `summary` shown when a category is drilled all the way into.
 MAX_CATEGORY_HINT_LENGTH = 80
-_TRUNCATION_MARKER = ' [...]'
+_TRUNCATION_MARKER = " [...]"
 
 
-def _format_param(param: ParamDescriptor) -> str:
+def _format_param(param: "ParamDescriptor") -> str:
     """Render one query param as `<name>`/`[name]`, tagged with its type when non-default.
 
     `type_` defaults to `'str'` on most params (the common case, e.g. a free-text
@@ -32,11 +33,11 @@ def _format_param(param: ParamDescriptor) -> str:
     Returns:
         `<name>`/`[name]`, or `<name:type>`/`[name:type]` if `type_ != 'str'`.
     """
-    label = param.name if param.type_ == 'str' else f"{param.name}:{param.type_}"
+    label = param.name if param.type_ == "str" else f"{param.name}:{param.type_}"
     return f"<{label}>" if param.required else f"[{label}]"
 
 
-def _format_usage(command: CommandEntry, prefix: str) -> str:
+def _format_usage(command: "CommandEntry", prefix: str) -> str:
     """Render a single command's usage line: `prefix name <required> [optional]`,
     plus its aliases if it has any.
 
@@ -51,12 +52,12 @@ def _format_usage(command: CommandEntry, prefix: str) -> str:
     usage = f"`{' '.join(tokens)}`"
 
     if command.aliases:
-        usage += " (alias: " + ', '.join(f"`{prefix}{alias}`" for alias in command.aliases) + ")"
+        usage += " (alias: " + ", ".join(f"`{prefix}{alias}`" for alias in command.aliases) + ")"
 
     return usage
 
 
-def _canonical_commands(commands: dict[str, CommandEntry]) -> list[CommandEntry]:
+def _canonical_commands(commands: dict[str, "CommandEntry"]) -> list["CommandEntry"]:
     """Every discovered command once, de-duplicated across its name and aliases.
 
     `commands` has one dict entry per name *and* per alias, all pointing at the
@@ -69,11 +70,16 @@ def _canonical_commands(commands: dict[str, CommandEntry]) -> list[CommandEntry]
     Returns:
         One `CommandEntry` per real command.
     """
-    return [command for name, command in commands.items()
-            if name != 'get_all_urls' and name == command.name]
+    return [
+        command
+        for name, command in commands.items()
+        if name != "get_all_urls" and name == command.name
+    ]
 
 
-def suggest_command(typed: str, commands: dict[str, CommandEntry], limit: int = 3, cutoff: float = 0.6) -> list[str]:
+def suggest_command(
+    typed: str, commands: dict[str, "CommandEntry"], limit: int = 3, cutoff: float = 0.6
+) -> list[str]:
     """Suggest known command names closest to a mistyped one.
 
     Only covers `!`-prefixed module commands -- `/help`/`/status`/`/reload` are
@@ -114,11 +120,11 @@ def _next_segment(name: str, path: str) -> str:
     Returns:
         The next segment, e.g. `kino` for `name="tb1.kino.bahamut"`, `path="tb1"`.
     """
-    remainder = name[len(path) + 1:] if path else name
-    return remainder.split('.', 1)[0]
+    remainder = name[len(path) + 1 :] if path else name
+    return remainder.split(".", 1)[0]
 
 
-def _render_leaf(command: CommandEntry, prefix: str) -> str:
+def _render_leaf(command: "CommandEntry", prefix: str) -> str:
     """Render one command as a single bulleted usage + description line.
 
     Kept deliberately compact -- full per-parameter detail (hints, types,
@@ -150,10 +156,10 @@ def _truncate(text: str, max_len: int) -> str:
     """
     if len(text) <= max_len:
         return text
-    return text[:max_len - len(_TRUNCATION_MARKER)].rstrip() + _TRUNCATION_MARKER
+    return text[: max_len - len(_TRUNCATION_MARKER)].rstrip() + _TRUNCATION_MARKER
 
 
-def _render_param_detail(param: ParamDescriptor) -> str:
+def _render_param_detail(param: "ParamDescriptor") -> str:
     """Render one query param as a bulleted `name (type, required/optional)` line.
 
     Args:
@@ -164,13 +170,13 @@ def _render_param_detail(param: ParamDescriptor) -> str:
         param has one. `type` is omitted when it's the default `'str'`,
         matching `_format_param`.
     """
-    tags = [] if param.type_ == 'str' else [param.type_]
-    tags.append('required' if param.required else 'optional')
+    tags = [] if param.type_ == "str" else [param.type_]
+    tags.append("required" if param.required else "optional")
     base = f"- `{param.name}` ({', '.join(tags)})"
     return f"{base} -- {param.hint}" if param.hint else base
 
 
-def _render_command_card(command: CommandEntry, prefix: str) -> str:
+def _render_command_card(command: "CommandEntry", prefix: str) -> str:
     """Render one command as a full "info card" -- usage (with aliases,
     doubling as the title), description, and one line per parameter.
 
@@ -192,23 +198,29 @@ def _render_command_card(command: CommandEntry, prefix: str) -> str:
         place in `/help` spread out enough for a block-level element not to
         break a compact line (unlike `_render_leaf`'s tree lines).
     """
-    usage_tokens = [f"{prefix}{command.name}", *(_format_param(param) for param in command.query_params)]
+    usage_tokens = [
+        f"{prefix}{command.name}",
+        *(_format_param(param) for param in command.query_params),
+    ]
     usage_block = [f"```\n{' '.join(usage_tokens)}\n```"]
     if command.aliases:
-        usage_block.append("Alias: " + ', '.join(f"`{prefix}{alias}`" for alias in command.aliases))
-    blocks = ['\n'.join(usage_block)]
+        usage_block.append("Alias: " + ", ".join(f"`{prefix}{alias}`" for alias in command.aliases))
+    blocks = ["\n".join(usage_block)]
 
     if command.description:
         blocks.append(command.description)
 
     if command.query_params:
-        param_block = ['**Parameters**', *(_render_param_detail(param) for param in command.query_params)]
-        blocks.append('\n'.join(param_block))
+        param_block = [
+            "**Parameters**",
+            *(_render_param_detail(param) for param in command.query_params),
+        ]
+        blocks.append("\n".join(param_block))
 
-    return '\n\n'.join(blocks)
+    return "\n\n".join(blocks)
 
 
-def build_help_text(commands: dict[str, CommandEntry], prefix: str, path: str = '') -> str:
+def build_help_text(commands: dict[str, "CommandEntry"], prefix: str, path: str = "") -> str:
     """Render discovered commands for the `/help` reply, drilling into `path`.
 
     Commands are grouped by splitting their dotted name on `.`, not by which
@@ -253,8 +265,11 @@ def build_help_text(commands: dict[str, CommandEntry], prefix: str, path: str = 
         path = commands[path].name
 
     exact = next((command for command in canonical if path and command.name == path), None)
-    nested = [command for command in canonical if path and command.name.startswith(f"{path}.")] \
-        if path else canonical
+    nested = (
+        [command for command in canonical if path and command.name.startswith(f"{path}.")]
+        if path
+        else canonical
+    )
 
     if exact is None and not nested:
         return f"No commands found under `{path}` -- try `/help` with no path."
@@ -289,19 +304,29 @@ def build_help_text(commands: dict[str, CommandEntry], prefix: str, path: str = 
         if len(members) == 1 and members[0].name == full_path:
             command_lines.append(_render_leaf(members[0], prefix))
         else:
-            category_help_entry = next((member.category_help[full_path] for member in members
-                                        if full_path in member.category_help), None)
-            short_hint = ''
+            category_help_entry = next(
+                (
+                    member.category_help[full_path]
+                    for member in members
+                    if full_path in member.category_help
+                ),
+                None,
+            )
+            short_hint = ""
             if category_help_entry is not None:
-                short_hint = _truncate(category_help_entry.short or category_help_entry.summary,
-                                       MAX_CATEGORY_HINT_LENGTH)
+                short_hint = _truncate(
+                    category_help_entry.short or category_help_entry.summary,
+                    MAX_CATEGORY_HINT_LENGTH,
+                )
             hint_suffix = f" -- {short_hint}" if short_hint else ""
-            category_lines.append(f"- **{full_path}** ({len(members)}){hint_suffix} (`/help path:{full_path}`)")
+            category_lines.append(
+                f"- **{full_path}** ({len(members)}){hint_suffix} (`/help path:{full_path}`)"
+            )
 
     if category_lines:
-        lines.append('\n'.join(["**Categories**", *category_lines]))
+        lines.append("\n".join(["**Categories**", *category_lines]))
     if command_lines:
-        lines.append('\n'.join(["**Commands**", *command_lines]))
+        lines.append("\n".join(["**Commands**", *command_lines]))
 
     if path:
         # Same category_help lookup the collapsed child-line above uses, but for
@@ -310,10 +335,12 @@ def build_help_text(commands: dict[str, CommandEntry], prefix: str, path: str = 
         # the full `summary` (not the tree line's truncated `short`), since this
         # is the one place with room for it.
         relevant = ([exact] if exact is not None else []) + nested
-        category_help_entry = next((entry.category_help[path] for entry in relevant if path in entry.category_help), None)
-        category_hint = category_help_entry.summary if category_help_entry is not None else ''
+        category_help_entry = next(
+            (entry.category_help[path] for entry in relevant if path in entry.category_help), None
+        )
+        category_hint = category_help_entry.summary if category_help_entry is not None else ""
         header = f"**{path}** -- {category_hint}" if category_hint else f"**{path}**"
-        return '\n\n'.join([header, *lines])
+        return "\n\n".join([header, *lines])
 
     # Grouped by the module that actually advertised each command, not by the
     # command's own first dot-segment -- those two agree for a module like tb1
@@ -322,15 +349,19 @@ def build_help_text(commands: dict[str, CommandEntry], prefix: str, path: str = 
     modules_seen: dict[str, str] = {}
     for command in canonical:
         _ = modules_seen.setdefault(command.module_name, command.module_description)
-    module_lines = [f"- **{name}** -- {description}" if description else f"- **{name}**"
-                    for name, description in sorted(modules_seen.items())]
+    module_lines = [
+        f"- **{name}** -- {description}" if description else f"- **{name}**"
+        for name, description in sorted(modules_seen.items())
+    ]
 
-    preamble = '\n'.join([
-        "**Modules**",
-        *module_lines,
-        "",
-        "**Available commands**",
-        "`/help [path]`, `/status`, `/reload` -- bot utility commands (slash-only; `/reload` is owner-only)",
-        f"Module commands below use the `{prefix}` prefix instead (not slash), e.g. `{prefix}tb1.char Z`:",
-    ])
-    return '\n\n'.join([preamble, *lines])
+    preamble = "\n".join(
+        [
+            "**Modules**",
+            *module_lines,
+            "",
+            "**Available commands**",
+            "`/help [path]`, `/status`, `/reload` -- bot utility commands (slash-only; `/reload` is owner-only)",
+            f"Module commands below use the `{prefix}` prefix instead (not slash), e.g. `{prefix}tb1.char Z`:",
+        ]
+    )
+    return "\n\n".join([preamble, *lines])

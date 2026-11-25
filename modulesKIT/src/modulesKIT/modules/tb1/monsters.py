@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """TB1 monster roster lookup, loaded from `data/tb1/monsters.json`.
 
 Built the same way as `characters.py`'s roster: filtered from `chrdb_full.json`
@@ -21,7 +20,6 @@ own docstring for why the rarity-indexing logic below still isn't shared.
 import json
 import logging
 import pathlib
-
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
@@ -55,8 +53,9 @@ class MonsterEntry(BaseModel):
 class MonsterCatalog(_catalog.NameIndexedCatalog[MonsterEntry]):
     """Loads the TB1 monster roster from `monsters.json`, keyed by display name."""
 
-    def __init__(self, module_name: str | None = None,
-                 modules_config: 'AppConfig | None' = None) -> None:
+    def __init__(
+        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
+    ) -> None:
         """Load this module's monster data file.
 
         Args:
@@ -67,20 +66,27 @@ class MonsterCatalog(_catalog.NameIndexedCatalog[MonsterEntry]):
             ValueError: If `module_name` or `modules_config` is missing.
         """
         if not modules_config or not module_name:
-            raise ValueError(f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}")
+            raise ValueError(
+                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
+            )
 
-        data_path = pathlib.Path(modules_config.directories.data_directory) / module_name / 'monsters.json'
-        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding='utf-8'))
+        data_path = (
+            pathlib.Path(modules_config.directories.data_directory) / module_name / "monsters.json"
+        )
+        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding="utf-8"))
 
-        self.monsters: list[MonsterEntry] = [MonsterEntry.model_validate({'name': name, **info})
-                                             for name, info in raw.items()]
+        self.monsters: list[MonsterEntry] = [
+            MonsterEntry.model_validate({"name": name, **info}) for name, info in raw.items()
+        ]
         super().__init__(self.monsters)
 
         self._by_rarity: dict[str, list[str]] = {}
         for entry in self.monsters:
             self._by_rarity.setdefault(entry.rarity, []).append(entry.name)
 
-        self.rarities_present: list[str] = [rarity for rarity in reversed(RARITY_ORDER) if rarity in self._by_rarity]
+        self.rarities_present: list[str] = [
+            rarity for rarity in reversed(RARITY_ORDER) if rarity in self._by_rarity
+        ]
 
     def find_rarity(self, query: str) -> str | None:
         """Resolve a user-typed rarity grade, case-insensitively.
@@ -101,12 +107,16 @@ class MonsterCatalog(_catalog.NameIndexedCatalog[MonsterEntry]):
         Returns:
             Markdown-formatted usage text listing the rarities in use.
         """
-        rarities = ', '.join(f"`{rarity}`" for rarity in self.rarities_present)
-        return '\n'.join(["**Terra Battle Monsters**",
-                          "Specify a rarity grade or a monster name:",
-                          f"- `!tb1.mon <rarity>` -- lists that tier, e.g. `!tb1.mon C` (grades in use: {rarities})",
-                          "- `!tb1.mon <name>` -- looks up a monster's wiki page, e.g. `!tb1.mon Lich` (spaces/apostrophes optional)",
-                          "- `!tb1.mon random` -- looks up a random monster"])
+        rarities = ", ".join(f"`{rarity}`" for rarity in self.rarities_present)
+        return "\n".join(
+            [
+                "**Terra Battle Monsters**",
+                "Specify a rarity grade or a monster name:",
+                f"- `!tb1.mon <rarity>` -- lists that tier, e.g. `!tb1.mon C` (grades in use: {rarities})",
+                "- `!tb1.mon <name>` -- looks up a monster's wiki page, e.g. `!tb1.mon Lich` (spaces/apostrophes optional)",
+                "- `!tb1.mon random` -- looks up a random monster",
+            ]
+        )
 
     def render_tier(self, rarity: str) -> str:
         """Render one rarity tier's monsters as a name grid.
@@ -130,6 +140,6 @@ class MonsterCatalog(_catalog.NameIndexedCatalog[MonsterEntry]):
             Markdown-formatted monster info: name, rarity, and a wiki link left
             unmasked so Discord auto-embeds a preview of the page.
         """
-        return '\n'.join([f"## **{entry.name}**",
-                          f"-# Rarity {entry.rarity}",
-                          f"- [Wiki Content]({entry.link})"])
+        return "\n".join(
+            [f"## **{entry.name}**", f"-# Rarity {entry.rarity}", f"- [Wiki Content]({entry.link})"]
+        )

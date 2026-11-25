@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Shared logging setup for modulesKIT/LuraminaKIT launcher scripts."""
 
 import logging
-
 from logging.handlers import RotatingFileHandler
 
 import contractsKIT.logreset as logreset
@@ -12,9 +10,12 @@ _DEFAULT_MAX_BYTES = 5 * 1024 * 1024
 _DEFAULT_BACKUP_COUNT = 5
 
 
-def configure_launcher_logging(logger: logging.Logger, log_file_stem: str,
-                               max_bytes: int = _DEFAULT_MAX_BYTES,
-                               backup_count: int = _DEFAULT_BACKUP_COUNT) -> None:
+def configure_launcher_logging(
+    logger: logging.Logger,
+    log_file_stem: str,
+    max_bytes: int = _DEFAULT_MAX_BYTES,
+    backup_count: int = _DEFAULT_BACKUP_COUNT,
+) -> None:
     """Initialize logging consistently across launcher scripts.
 
     The log file rotates once it reaches `max_bytes`, keeping up to `backup_count`
@@ -34,8 +35,13 @@ def configure_launcher_logging(logger: logging.Logger, log_file_stem: str,
         level=level,
         format="[%(asctime)s] [%(process)s] [%(name)s] [%(levelname)s]: %(funcName)s -- %(message)s",
         handlers=[
-            RotatingFileHandler(f"{log_file_stem}.log", mode="a", maxBytes=max_bytes,
-                               backupCount=backup_count, encoding="utf-8"),
+            RotatingFileHandler(
+                f"{log_file_stem}.log",
+                mode="a",
+                maxBytes=max_bytes,
+                backupCount=backup_count,
+                encoding="utf-8",
+            ),
             logging.StreamHandler(),
         ],
     )

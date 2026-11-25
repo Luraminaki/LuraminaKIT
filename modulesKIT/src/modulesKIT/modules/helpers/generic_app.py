@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Mon Apr 21 13:47:01 2025
+"""Created on Mon Apr 21 13:47:01 2025
 
 @author: Luraminaki
 """
 
+import argparse
+import json
+import logging
+import pathlib
 import sys
 import time
-import json
-import pathlib
-import argparse
-import logging
-
 from importlib.metadata import version as pkg_version
-from typing import Callable, cast, TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
+
+import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-import uvicorn
 
 from contractsKIT import configure_launcher_logging
 from modulesKIT.modules.helpers.generic_config import AppConfig
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from modulesKIT.modules.helpers.generic_api_views import GenericViews
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-def generic_create_app(config: AppConfig, module_views: 'GenericViews | None' = None) -> FastAPI:
+def generic_create_app(config: AppConfig, module_views: "GenericViews | None" = None) -> FastAPI:
     """Build the FastAPI app for a module, wiring in its router and CORS middleware.
 
     Args:
@@ -45,9 +45,11 @@ def generic_create_app(config: AppConfig, module_views: 'GenericViews | None' = 
     if module_views is None:
         raise ValueError("module_views is None")
 
-    webapp = FastAPI(title=module_views.module_name,
-                     description=config.modules[module_views.module_name].description,
-                     version=config.version)
+    webapp = FastAPI(
+        title=module_views.module_name,
+        description=config.modules[module_views.module_name].description,
+        version=config.version,
+    )
 
     # These services are meant to be called by LuraminaKIT over loopback, not by
     # browser JS -- "*" + allow_credentials is a CORS misconfiguration (Starlette
@@ -69,8 +71,11 @@ def generic_create_app(config: AppConfig, module_views: 'GenericViews | None' = 
     return webapp
 
 
-def generic_main(default_config_file: pathlib.Path, main: Callable[[AppConfig], int] | None = None,
-                 version: str = '') -> None:
+def generic_main(
+    default_config_file: pathlib.Path,
+    main: "Callable[[AppConfig], int] | None" = None,
+    version: str = "",
+) -> None:
     """Parse CLI args, load `config.json` into an `AppConfig`, and run `main`.
 
     Args:
@@ -87,10 +92,12 @@ def generic_main(default_config_file: pathlib.Path, main: Callable[[AppConfig], 
     m_tic = time.perf_counter()
 
     parser = argparse.ArgumentParser()
-    _ = parser.add_argument('-c', '--configuration', help='Configuration file location', required=False)
+    _ = parser.add_argument(
+        "-c", "--configuration", help="Configuration file location", required=False
+    )
     args = vars(parser.parse_args())
 
-    config_file = args.get('configuration', None)
+    config_file = args.get("configuration", None)
     config_file = pathlib.Path(config_file) if config_file is not None else default_config_file
 
     if not config_file.is_file():
@@ -98,19 +105,21 @@ def generic_main(default_config_file: pathlib.Path, main: Callable[[AppConfig], 
         sys.exit(1)
 
     try:
-        with config_file.open('r', encoding='utf-8') as f:
+        with config_file.open("r", encoding="utf-8") as f:
             raw_conf: dict[str, object] = json.load(f)
-            raw_conf['version'] = version
+            raw_conf["version"] = version
 
             # Resolve relative directories (e.g. "./data/") against the config file's own
             # location instead of the process's CWD, so behavior never depends on where
             # the script was launched from. `directories` is the same dict object stored
             # inside raw_conf (`.get` doesn't copy it), so mutating it in place here still
             # updates raw_conf itself.
-            directories = cast(dict[str, object], raw_conf.get('directories', {}))
-            data_directory = directories.get('data_directory')
+            directories = cast("dict[str, object]", raw_conf.get("directories", {}))
+            data_directory = directories.get("data_directory")
             if data_directory is not None:
-                directories['data_directory'] = str((config_file.parent / cast(str, data_directory)).resolve())
+                directories["data_directory"] = str(
+                    (config_file.parent / cast("str", data_directory)).resolve()
+                )
 
             conf = AppConfig.model_validate(raw_conf)
 
@@ -133,7 +142,7 @@ def generic_main(default_config_file: pathlib.Path, main: Callable[[AppConfig], 
     sys.exit(ret_val)
 
 
-def generic_launcher(script_file: str, view_class: type['GenericViews']) -> None:
+def generic_launcher(script_file: str, view_class: type["GenericViews"]) -> None:
     """Full launcher for a modulesKIT module: logging, config, app creation, and serving.
 
     Every `main_*.py` used to repeat the same ~80 lines (`create_app`/`main`/
@@ -159,8 +168,8 @@ def generic_launcher(script_file: str, view_class: type['GenericViews']) -> None
     """
     script_path = pathlib.Path(script_file).resolve()
     script_dir = script_path.parent
-    app_name = script_path.stem.replace('main_', '')
-    app_version = pkg_version('modulesKIT')
+    app_name = script_path.stem.replace("main_", "")
+    app_version = pkg_version("modulesKIT")
 
     launcher_logger = logging.getLogger(app_name)
     launcher_logger.setLevel(logging.INFO)
@@ -172,23 +181,28 @@ def generic_launcher(script_file: str, view_class: type['GenericViews']) -> None
         try:
             launcher_logger.info("Creating APP: %s", app_name)
             app = create_app(conf, app_name)
-            uvicorn.run(app,
-                       port=conf.modules[app_name].port,
-                       # `None` tells uvicorn to keep the root logging config set up
-                       # below instead of installing its own dictConfig.
-                       log_config=None)
+            uvicorn.run(
+                app,
+                port=conf.modules[app_name].port,
+                # `None` tells uvicorn to keep the root logging config set up
+                # below instead of installing its own dictConfig.
+                log_config=None,
+            )
             return 0
 
         except SystemExit as err:
-            launcher_logger.error("App failed to start at %s -- uvicorn exited with code %s",
-                                  time.asctime(time.localtime()), err.code)
+            launcher_logger.error(
+                "App failed to start at %s -- uvicorn exited with code %s",
+                time.asctime(time.localtime()),
+                err.code,
+            )
             return 1
 
         except Exception as err:
             launcher_logger.error("App chrashed at %s -- %r", time.asctime(time.localtime()), err)
             return 1
 
-    configure_launcher_logging(launcher_logger, str(script_dir / 'logs' / script_path.stem))
+    configure_launcher_logging(launcher_logger, str(script_dir / "logs" / script_path.stem))
     launcher_logger.info("Version %s", app_version)
 
-    generic_main(default_config_file=script_dir / 'config.json', main=main, version=app_version)
+    generic_main(default_config_file=script_dir / "config.json", main=main, version=app_version)

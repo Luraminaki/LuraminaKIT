@@ -40,37 +40,49 @@ from unittest.mock import MagicMock
 from LuraminaKIT.modules.clients.discord_client import DiscordClient
 from LuraminaKIT.modules.helpers.settings import Settings, ModuleEntry
 
+
 class TestClient(DiscordClient):
     @property
     def user(self):
-        return MagicMock(mention='<@BOT_ID>')
+        return MagicMock(mention="<@BOT_ID>")
+
 
 client = TestClient.__new__(TestClient)
-client.custom_config = Settings(modules=[ModuleEntry(name='anyquotes', port=8001, prefix='/api/anyquotes')])
-client.prefix = '!'
+client.custom_config = Settings(
+    modules=[ModuleEntry(name="anyquotes", port=8001, prefix="/api/anyquotes")]
+)
+client.prefix = "!"
 client.commands = {}
-client.modules_base_route = 'http://127.0.0.1'
-client.modules_api_routes = '/url-list'
+client.modules_base_route = "http://127.0.0.1"
+client.modules_api_routes = "/url-list"
+
 
 class _AsyncCtx:
-    async def __aenter__(self): return self
-    async def __aexit__(self, *a): return False
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
 
 async def main():
-    await client.get_modules()          # hits a real running modulesKIT module over HTTP
+    await client.get_modules()  # hits a real running modulesKIT module over HTTP
     message = MagicMock()
     message.guild = None
     message.attachments = []
-    message.content = "!quote"           # command name = the route's advertised name
+    message.content = "!quote"  # command name = the route's advertised name
     message.author.name = "tester"
     message.channel.typing = lambda: _AsyncCtx()
     sent = []
+
     async def fake_send(text):
         sent.append(text)
+
     message.channel.send = fake_send
 
     await client.on_message(message)
     print(sent)
+
 
 asyncio.run(main())
 ```

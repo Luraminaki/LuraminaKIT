@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Standard response envelope shared by every modulesKIT module and consumed by LuraminaKIT."""
 
 import enum
-
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class StatusFunction(str, enum.Enum):
     """Outcome of a modulesKIT API call, shared across every module and LuraminaKIT."""
 
-    SUCCESS = 'SUCCESS'
-    FAIL = 'FAIL'
-    ONGOING = 'ONGOING'
-    DONE = 'DONE'
-    ERROR = 'ERROR'
-    WARNING = 'WARNING'
+    SUCCESS = "SUCCESS"
+    FAIL = "FAIL"
+    ONGOING = "ONGOING"
+    DONE = "DONE"
+    ERROR = "ERROR"
+    WARNING = "WARNING"
 
 
 class StandardResponse(BaseModel, Generic[T]):
@@ -33,10 +31,10 @@ class StandardResponse(BaseModel, Generic[T]):
 
     status: StatusFunction
     data: T | None = None
-    error: str = ''
+    error: str = ""
 
     @classmethod
-    def ok(cls, data: T) -> 'StandardResponse[T]':
+    def ok(cls, data: T) -> "StandardResponse[T]":
         """Build a successful response wrapping `data`.
 
         Args:
@@ -45,10 +43,10 @@ class StandardResponse(BaseModel, Generic[T]):
         Returns:
             A `StandardResponse` with `status=SUCCESS`.
         """
-        return cls(status=StatusFunction.SUCCESS, data=data, error='')
+        return cls(status=StatusFunction.SUCCESS, data=data, error="")
 
     @classmethod
-    def fail(cls, error: str) -> 'StandardResponse[T]':
+    def fail(cls, error: str) -> "StandardResponse[T]":
         """Build a failed response carrying `error`.
 
         Args:

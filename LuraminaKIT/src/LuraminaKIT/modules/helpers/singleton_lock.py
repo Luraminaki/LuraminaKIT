@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Prevents two `LuraminaKIT` instances from running against the same Discord
 token at once.
 
@@ -16,9 +15,12 @@ the process list -- this makes that failure loud instead of silent.
 
 import logging
 import os
-import pathlib
 import subprocess
 import sys
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pathlib
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -33,11 +35,12 @@ def _pid_is_running(pid: int) -> bool:
     Returns:
         `True` if a process with that PID is currently running.
     """
-    if sys.platform == 'win32':
+    if sys.platform == "win32":
         # `os.kill(pid, 0)` isn't a reliable existence check on Windows (signal 0
         # isn't meaningfully supported there) -- shell out to `tasklist` instead.
-        result = subprocess.run(['tasklist', '/FI', f'PID eq {pid}', '/NH'],
-                                capture_output=True, text=True, check=False)
+        result = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, check=False
+        )
         return str(pid) in result.stdout
 
     try:
@@ -58,7 +61,7 @@ class SingleInstanceLock:
     the lock, rather than letting two instances silently run side by side.
     """
 
-    def __init__(self, path: pathlib.Path) -> None:
+    def __init__(self, path: "pathlib.Path") -> None:
         """Prepare the lock, without acquiring it yet.
 
         Args:
@@ -66,30 +69,37 @@ class SingleInstanceLock:
         """
         self.path: pathlib.Path = path
 
-    def __enter__(self) -> 'SingleInstanceLock':
+    def __enter__(self) -> "SingleInstanceLock":
         """Acquire the lock, aborting the process if another instance holds it.
 
         Returns:
             `self`, so the lock can be used as a context manager.
         """
         if self.path.is_file():
-            existing_pid_text = self.path.read_text(encoding='utf-8').strip()
+            existing_pid_text = self.path.read_text(encoding="utf-8").strip()
             existing_pid = int(existing_pid_text) if existing_pid_text.isdigit() else None
 
             if existing_pid is not None and _pid_is_running(existing_pid):
-                logger.error("Another instance is already running (PID %s, lock file %s) -- aborting",
-                            existing_pid, self.path)
+                logger.error(
+                    "Another instance is already running (PID %s, lock file %s) -- aborting",
+                    existing_pid,
+                    self.path,
+                )
                 sys.exit(1)
 
-            logger.warning("Stale lock file %s (PID %s not running) -- reclaiming it", self.path, existing_pid_text)
+            logger.warning(
+                "Stale lock file %s (PID %s not running) -- reclaiming it",
+                self.path,
+                existing_pid_text,
+            )
 
-        _= self.path.write_text(str(os.getpid()), encoding='utf-8')
+        _ = self.path.write_text(str(os.getpid()), encoding="utf-8")
         return self
 
     def __exit__(self, *_exc_info: object) -> None:
         """Release the lock by removing the PID file, if it's still ours."""
         try:
-            if self.path.read_text(encoding='utf-8').strip() == str(os.getpid()):
+            if self.path.read_text(encoding="utf-8").strip() == str(os.getpid()):
                 self.path.unlink()
         except OSError as err:
             logger.warning("Could not remove lock file %s -- %r", self.path, err)

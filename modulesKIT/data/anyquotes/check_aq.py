@@ -7,36 +7,36 @@ not against the shipped `*.csv` files.
 
 import pathlib
 
-AQ_FILE = pathlib.Path('./data/AQ.txt')
+AQ_FILE = pathlib.Path("./data/AQ.txt")
 
 lines: list[str] = []
 animes: dict[str, dict[str, set[str]]] = {}
 
 
-with AQ_FILE.open('r', encoding='utf-8') as faq:
+with AQ_FILE.open("r", encoding="utf-8") as faq:
     for line in faq.readlines():
-        anime, character, quote = tuple(line.replace('\n', '').split("	", maxsplit=3))
-        anime = anime.replace('(', '').replace(')', '').title()
+        anime, character, quote = tuple(line.replace("\n", "").split("	", maxsplit=3))
+        anime = anime.replace("(", "").replace(")", "").title()
         character = character.title()
 
         if anime not in animes:
-            animes[anime] = {'characters': set()}
+            animes[anime] = {"characters": set()}
 
-        animes[anime]['characters'].add(character)
+        animes[anime]["characters"].add(character)
         lines.append(f"{anime}	{character}	{quote}\n")
 
-NEW_AQ_FILE = pathlib.Path('./data/AQ_new.txt')
+NEW_AQ_FILE = pathlib.Path("./data/AQ_new.txt")
 
-with NEW_AQ_FILE.open('w', encoding='utf-8') as faq:
+with NEW_AQ_FILE.open("w", encoding="utf-8") as faq:
     for anime in animes:
-        characters = animes[anime]['characters']
+        characters = animes[anime]["characters"]
 
         if len(characters) == 1:
             continue
 
         unique_names: set[tuple[str, ...]] = set()
         for character_name in characters:
-            unique_names.add(tuple(set(sorted(character_name.split(' ')))))
+            unique_names.add(tuple(set(sorted(character_name.split(" ")))))
 
         if len(unique_names) == len(characters):
             continue

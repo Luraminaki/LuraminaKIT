@@ -1,0 +1,70 @@
+# Monorepo-wide development configuration (lint, format, type check, tests).
+# Not an installable project: the three packages keep their own pyproject.toml. Install the
+# development tools into the shared venv with `pip install --group dev` (pip >= 25.1).
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40",
+    "pylint>=3.3",
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "radon>=6",
+    "ruff>=0.8",
+    "vulture>=2.14",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["logs"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W", "I", "N", "UP", "B", "SIM", "PERF", "RUF", "D",
+    "ASYNC",    # blocking calls inside async code (the bot and the modules are asyncio-based)
+    "TC",       # type-only imports under `if TYPE_CHECKING:`
+    "PLC0415",  # no import outside module top level (no lazy imports)
+    "PLR2004",  # no magic values in comparisons
+]
+ignore = [
+    # contractsKIT, modulesKIT and LuraminaKIT are the packages' public names.
+    "N999",
+]
+
+[tool.ruff.lint.flake8-type-checking]
+quote-annotations = true
+strict = true
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseSettings"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["contractsKIT", "modulesKIT", "LuraminaKIT", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# Expected values in assertions are literals by nature.
+"tests/**" = ["PLR2004"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.basedpyright]
+include = ["contractsKIT/src", "modulesKIT", "LuraminaKIT", "tests", "run.py"]
+exclude = ["**/logs", "**/__pycache__", ".venv"]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.12"
+typeCheckingMode = "recommended"
+# discord.py, psutil, pynvml, cpuinfo and aiohttp expose many partially-typed or `Any` values;
+# these rules would only flag library typing gaps, not project code (same choice as pyBones).
+reportAny = "none"
+reportExplicitAny = "none"
+reportMissingTypeArgument = "none"
+reportUnknownArgumentType = "none"
+reportUnknownMemberType = "none"
+reportUnknownParameterType = "none"
+reportUnknownVariableType = "none"

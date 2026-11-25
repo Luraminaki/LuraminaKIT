@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """TB1 recode (base -> Λ awakened form) pairs, derived from already-loaded
 `characters.CharacterCatalog`/`monsters.MonsterCatalog` -- no separate data file.
 
@@ -17,10 +16,14 @@ roster before being treated as unresolved.
 """
 
 import logging
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
-from modulesKIT.modules.tb1 import _catalog, characters, monsters
+from modulesKIT.modules.tb1 import _catalog
+
+if TYPE_CHECKING:
+    from modulesKIT.modules.tb1 import characters, monsters
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -44,8 +47,9 @@ class RecodePair(BaseModel):
     recoded_link: str
 
 
-def _derive_pairs(catalog: characters.CharacterCatalog,
-                   monster_catalog: monsters.MonsterCatalog | None = None) -> list[RecodePair]:
+def _derive_pairs(
+    catalog: "characters.CharacterCatalog", monster_catalog: "monsters.MonsterCatalog | None" = None
+) -> list[RecodePair]:
     """Find every roster entry with a resolvable base and pair them up.
 
     Args:
@@ -64,16 +68,24 @@ def _derive_pairs(catalog: characters.CharacterCatalog,
         if not entry.name.endswith(_LAMBDA_SUFFIX):
             continue
 
-        base_name = entry.name[:-len(_LAMBDA_SUFFIX)]
+        base_name = entry.name[: -len(_LAMBDA_SUFFIX)]
         base_entry = catalog.find(base_name)
         if base_entry is None and monster_catalog is not None:
             base_entry = monster_catalog.find(base_name)
         if base_entry is None:
-            logger.warning("Recode form %r has no matching base entry in either roster -- skipped", entry.name)
+            logger.warning(
+                "Recode form %r has no matching base entry in either roster -- skipped", entry.name
+            )
             continue
 
-        pairs.append(RecodePair(base=base_entry.name, recoded=entry.name,
-                                base_link=base_entry.link, recoded_link=entry.link))
+        pairs.append(
+            RecodePair(
+                base=base_entry.name,
+                recoded=entry.name,
+                base_link=base_entry.link,
+                recoded_link=entry.link,
+            )
+        )
 
     return sorted(pairs, key=lambda pair: pair.base.casefold())
 
@@ -81,8 +93,11 @@ def _derive_pairs(catalog: characters.CharacterCatalog,
 class RecodeCatalog:
     """Recode (base -> Λ) pairs, numbered for `!tb1.recode <ID>` lookup."""
 
-    def __init__(self, catalog: characters.CharacterCatalog,
-                 monster_catalog: monsters.MonsterCatalog | None = None) -> None:
+    def __init__(
+        self,
+        catalog: "characters.CharacterCatalog",
+        monster_catalog: "monsters.MonsterCatalog | None" = None,
+    ) -> None:
         """Derive every recode pair from `catalog` (and, as a fallback, `monster_catalog`).
 
         Args:
@@ -98,10 +113,19 @@ class RecodeCatalog:
             Markdown-formatted list, one pair per line, plus a hint for looking
             up a single pair's wiki links.
         """
-        lines = [f"{pair_id}: {pair.base} -> {pair.recoded}" for pair_id, pair in enumerate(self.pairs, start=1)]
-        return '\n'.join(["**TB1 Recode Pairs**",
-                          "```", *lines, "```",
-                          "`!tb1.recode <ID>` for a specific pair's wiki links."])
+        lines = [
+            f"{pair_id}: {pair.base} -> {pair.recoded}"
+            for pair_id, pair in enumerate(self.pairs, start=1)
+        ]
+        return "\n".join(
+            [
+                "**TB1 Recode Pairs**",
+                "```",
+                *lines,
+                "```",
+                "`!tb1.recode <ID>` for a specific pair's wiki links.",
+            ]
+        )
 
     def render_pair(self, pair_id: int) -> str | None:
         """Render one recode pair's info card, with both wiki links.
@@ -116,6 +140,10 @@ class RecodeCatalog:
             return None
 
         pair = self.pairs[pair_id - 1]
-        return '\n'.join([f"## **{pair.base} -> {pair.recoded}**",
-                          f"- [{pair.base}]({pair.base_link})",
-                          f"- [{pair.recoded}]({pair.recoded_link})"])
+        return "\n".join(
+            [
+                f"## **{pair.base} -> {pair.recoded}**",
+                f"- [{pair.base}]({pair.base_link})",
+                f"- [{pair.recoded}]({pair.recoded_link})",
+            ]
+        )

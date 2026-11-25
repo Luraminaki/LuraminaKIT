@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Splits long text into Discord-sized chunks without cutting through markdown structure."""
 
 from langchain_text_splitters import MarkdownTextSplitter
@@ -29,6 +28,8 @@ def chunk_message(text: str, max_length: int = DISCORD_MAX_MESSAGE_LENGTH) -> li
     splitter = MarkdownTextSplitter(chunk_size=max_length, chunk_overlap=0)
     chunks = splitter.split_text(text)
 
-    return [piece
-            for chunk in chunks
-            for piece in (chunk[i:i + max_length] for i in range(0, len(chunk), max_length))]
+    return [
+        piece
+        for chunk in chunks
+        for piece in (chunk[i : i + max_length] for i in range(0, len(chunk), max_length))
+    ]

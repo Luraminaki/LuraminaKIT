@@ -60,12 +60,14 @@ class EchoView(generic_api_views.GenericViews):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
 
-        self.add_route("/echo",
-                       self.echo_text,
-                       methods=['GET'],
-                       response_model=StandardResponse[str],
-                       description="Echoes back the given text, uppercased.",
-                       params=[ParamDescriptor(name='text', required=True)])
+        self.add_route(
+            "/echo",
+            self.echo_text,
+            methods=["GET"],
+            response_model=StandardResponse[str],
+            description="Echoes back the given text, uppercased.",
+            params=[ParamDescriptor(name="text", required=True)],
+        )
 
     async def echo_text(self, text: str) -> StandardResponse[str]:
         """Echo `text` back, uppercased.

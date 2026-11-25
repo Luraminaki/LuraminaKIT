@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Created on Tue Mar 26 11:23:51 2024
+"""Created on Tue Mar 26 11:23:51 2024
 
 @author: Luraminaki
 """
@@ -34,7 +32,7 @@ def set_headers(ht: HeaderType = HeaderType.DEFAULT) -> dict[str, str]:
         The headers to send.
     """
     if ht == HeaderType.DEFAULT:
-        return {'Content-Type': 'application/json'}
+        return {"Content-Type": "application/json"}
 
     return {}
 
@@ -56,7 +54,9 @@ def process_response(response: str) -> StandardResponse[object]:
         return StandardResponse[object].fail(repr(err))
 
 
-async def request_bytes(session: aiohttp.ClientSession, api_route: str, timeout: float = 5) -> tuple[bytes, str] | None:
+async def request_bytes(
+    session: aiohttp.ClientSession, api_route: str, timeout: float = 5
+) -> tuple[bytes, str] | None:
     """Issue a GET request against a modulesKIT route and return its raw response body.
 
     Unlike `request`, this doesn't parse the body as a `StandardResponse` -- for
@@ -85,7 +85,11 @@ async def request_bytes(session: aiohttp.ClientSession, api_route: str, timeout:
 
             content = await response.content.read()
             disposition = response.content_disposition
-            filename = disposition.filename if disposition and disposition.filename else api_route.rsplit('/', 1)[-1]
+            filename = (
+                disposition.filename
+                if disposition and disposition.filename
+                else api_route.rsplit("/", 1)[-1]
+            )
             return content, filename
 
     except Exception as err:
@@ -93,8 +97,13 @@ async def request_bytes(session: aiohttp.ClientSession, api_route: str, timeout:
         return None
 
 
-async def request(session: aiohttp.ClientSession, api_route: str, header: HeaderType = HeaderType.DEFAULT,
-                  cookies: dict[str, str] | None = None, timeout: float = 5) -> StandardResponse[object]:
+async def request(
+    session: aiohttp.ClientSession,
+    api_route: str,
+    header: HeaderType = HeaderType.DEFAULT,
+    cookies: dict[str, str] | None = None,
+    timeout: float = 5,
+) -> StandardResponse[object]:
     """Issue a GET request against a modulesKIT route and parse its response.
 
     Args:
@@ -116,13 +125,15 @@ async def request(session: aiohttp.ClientSession, api_route: str, header: Header
     head = set_headers(header)
 
     try:
-        async with session.get(api_route, headers=head, cookies=cookies, timeout=aiohttp.ClientTimeout(timeout)) as response:
+        async with session.get(
+            api_route, headers=head, cookies=cookies, timeout=aiohttp.ClientTimeout(timeout)
+        ) as response:
             if response.status != 200:
                 logger.error("Request failed: %s -- HTTP %s", api_route, response.status)
                 return StandardResponse[object].fail(f"HTTP {response.status}")
 
             content: bytes = await response.content.read()
-            return process_response(content.decode('utf-8'))
+            return process_response(content.decode("utf-8"))
 
     except Exception as err:
         logger.error("%r", err)

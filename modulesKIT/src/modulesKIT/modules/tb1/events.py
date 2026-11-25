@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Info cards for TB1's special quests/events, loaded from `data/tb1/events.json`.
 
 `vh` and `arachnobot` were ported from hisobot's `vh.js`/`arachnobot.js` (both
@@ -21,7 +20,6 @@ code staying thin (see `pact.json`, `anyquotes`'s CSVs).
 import json
 import logging
 import pathlib
-
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
@@ -53,17 +51,18 @@ class EventInfo(BaseModel):
     title: str
     credit: str
     link: str
-    image_url: str = ''
+    image_url: str = ""
     note: str = "Limited time event"
     aliases: list[str] = []
-    flowchart_file: str = ''
+    flowchart_file: str = ""
 
 
 class EventCatalog:
     """Loads every TB1 event's info card from `events.json`, keyed by command name."""
 
-    def __init__(self, module_name: str | None = None,
-                 modules_config: 'AppConfig | None' = None) -> None:
+    def __init__(
+        self, module_name: str | None = None, modules_config: "AppConfig | None" = None
+    ) -> None:
         """Load this module's event data file.
 
         Args:
@@ -74,14 +73,18 @@ class EventCatalog:
             ValueError: If `module_name` or `modules_config` is missing.
         """
         if not modules_config or not module_name:
-            raise ValueError(f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}")
+            raise ValueError(
+                f"{self.__class__.__name__} -- Invalid module_name configuration file provided -- {module_name} : {modules_config}"
+            )
 
         module_data_dir = pathlib.Path(modules_config.directories.data_directory) / module_name
-        data_path = module_data_dir / 'events.json'
-        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding='utf-8'))
+        data_path = module_data_dir / "events.json"
+        raw: dict[str, dict[str, object]] = json.loads(data_path.read_text(encoding="utf-8"))
 
-        self.events: dict[str, EventInfo] = {key: EventInfo.model_validate(value) for key, value in raw.items()}
-        self._events_dir: pathlib.Path = module_data_dir / 'events'
+        self.events: dict[str, EventInfo] = {
+            key: EventInfo.model_validate(value) for key, value in raw.items()
+        }
+        self._events_dir: pathlib.Path = module_data_dir / "events"
 
     def flowchart_path(self, key: str) -> pathlib.Path | None:
         """The local flowchart image path for `key`, if it has one and it exists on disk.
@@ -124,4 +127,4 @@ class EventCatalog:
         lines.append(f"- [Wiki Content]({info.link})")
         lines.append(f"*{info.note}*")
 
-        return '\n'.join(lines)
+        return "\n".join(lines)

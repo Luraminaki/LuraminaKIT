@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Optional per-command help text, loaded from a module's own
 `data/<module>/command_help.json` if present.
 
@@ -36,9 +35,9 @@ class CommandHelpEntry(BaseModel):
             full. Falls back to `summary` when empty. Ignored for command entries.
     """
 
-    summary: str = ''
+    summary: str = ""
     params: dict[str, str] = {}
-    short: str = ''
+    short: str = ""
 
 
 _COMMAND_HELP_ADAPTER = TypeAdapter(dict[str, CommandHelpEntry])
@@ -55,12 +54,12 @@ def load_command_help(module_name: str, data_directory: str) -> dict[str, Comman
         Command name -> its help entry. Empty if the file doesn't exist or
         fails to parse -- a module without one just gets no hints, not an error.
     """
-    path = pathlib.Path(data_directory) / module_name / 'command_help.json'
+    path = pathlib.Path(data_directory) / module_name / "command_help.json"
     if not path.is_file():
         return {}
 
     try:
-        return _COMMAND_HELP_ADAPTER.validate_json(path.read_text(encoding='utf-8'))
+        return _COMMAND_HELP_ADAPTER.validate_json(path.read_text(encoding="utf-8"))
     except Exception as err:
         logger.error("Failed to load %s -- %r", path, err)
         return {}
