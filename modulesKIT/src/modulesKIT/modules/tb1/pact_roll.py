@@ -152,6 +152,28 @@ class PactRoller:
 
         return pool
 
+    def check(self, pulls: int, pof: bool, base: str) -> str | None:
+        """Tell what's wrong with a roll request, if anything.
+
+        Args:
+            pulls: Number of rolls to simulate.
+            pof: Whether Pact of Fellowship has been completed (excludes its units).
+            base: Lowest remaining rarity in the player's pool (any casing).
+
+        Returns:
+            The problem, worded for the user, or `None` if the roll can be made.
+        """
+        if not MIN_PULLS <= pulls <= MAX_PULLS:
+            return f"pulls must be between {MIN_PULLS} and {MAX_PULLS}, got {pulls}"
+        rates = self.pact.rates.get(base.strip().upper())
+        if rates is None:
+            return f"Unknown base rarity: {base!r}, expected one of {self.pact.rarities}"
+        pool = self._build_pool(pof)
+        empty = [rarity for rarity, rate in rates.items() if rate > 0 and not pool.get(rarity)]
+        if empty:
+            return f"No unit left in the pool at rarity {', '.join(empty)}"
+        return None
+
     def roll(self, pulls: int, pof: bool, base: str) -> list[RollResult]:
         """Simulate `pulls` pact rolls.
 
@@ -164,27 +186,20 @@ class PactRoller:
             One `RollResult` per rarity that was actually pulled, in `pact.rarities` order.
 
         Raises:
-            ValueError: If `pulls` is out of range, `base` isn't a known rarity, or a
-                rarity that can be drawn has no unit left in the pool.
+            ValueError: If the arguments are invalid (see `check`): callers check first.
         """
-        if not MIN_PULLS <= pulls <= MAX_PULLS:
-            raise ValueError(f"pulls must be between {MIN_PULLS} and {MAX_PULLS}, got {pulls}")
-
-        base = base.strip().upper()
-        if base not in self.pact.rates:
-            raise ValueError(f"Unknown base rarity: {base!r}, expected one of {self.pact.rarities}")
+        problem = self.check(pulls, pof, base)
+        if problem is not None:
+            raise ValueError(problem)
 
         pool = self._build_pool(pof)
-        rates = self.pact.rates[base]
+        rates = self.pact.rates[base.strip().upper()]
 
         # Weighted draw on the real (fractional) rates: an integer draw in [0, 100)
         # rounded 4.5% rates to 4% or 5% depending on their position in the table.
         tallies: dict[str, Counter[str]] = {}
         for rarity in random.choices(list(rates), weights=list(rates.values()), k=pulls):
-            units = pool.get(rarity)
-            if not units:
-                raise ValueError(f"No unit left in the pool at rarity {rarity}")
-            tallies.setdefault(rarity, Counter())[random.choice(units)] += 1
+            tallies.setdefault(rarity, Counter())[random.choice(pool[rarity])] += 1
 
         return [
             RollResult(

@@ -10,18 +10,40 @@ Created on Tue Mar 26 11:23:51 2024
 @author: Luraminaki
 """
 
-import json
 import logging
 from http import HTTPStatus
 
 import aiohttp
 import pydantic
+from pydantic import BaseModel
 
 from contractsKIT import StandardResponse
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT_SECONDS = 5.0
+
+
+class _InvalidParam(BaseModel):
+    """One entry of FastAPI's 422 `detail`: where the problem is, and what it is.
+
+    Attributes:
+        loc: Path to the invalid value, e.g. `["query", "prompt"]`.
+        msg: The problem, e.g. `"Field required"`.
+    """
+
+    loc: list[str | int]
+    msg: str
+
+
+class _ValidationErrorBody(BaseModel):
+    """FastAPI's 422 response body.
+
+    Attributes:
+        detail: One entry per invalid parameter.
+    """
+
+    detail: list[_InvalidParam]
 
 
 def _validation_message(body: bytes) -> str:
@@ -34,11 +56,12 @@ def _validation_message(body: bytes) -> str:
         One `param: problem` per invalid parameter, or a generic message if the body
         isn't FastAPI's shape.
     """
-    try:
-        details = json.loads(body)["detail"]
-        return "; ".join(f"{detail['loc'][-1]}: {detail['msg']}" for detail in details)
-    except (ValueError, KeyError, IndexError, TypeError):
+    try:  # the body comes from another process: its shape is outside our control
+        parsed = _ValidationErrorBody.model_validate_json(body)
+    except pydantic.ValidationError:
         return "invalid arguments"
+    lines = [f"{param.loc[-1]}: {param.msg}" for param in parsed.detail if param.loc]
+    return "; ".join(lines) or "invalid arguments"
 
 
 def _failure(api_route: str, error: str) -> StandardResponse[object]:

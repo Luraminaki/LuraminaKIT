@@ -85,3 +85,22 @@ def test_event_card_embeds_the_banner_not_the_wiki_preview(tb1: TestClient) -> N
 
     assert "- [Banner](https://" in card
     assert "- [Wiki Content](<https://" in card
+
+
+@pytest.mark.parametrize(
+    ("route", "params", "error"),
+    [
+        ("roll", {"pulls": 0, "pof": False, "base": "B"}, "pulls must be between 1 and 100, got 0"),
+        ("roll", {"pulls": 5, "pof": False, "base": "Q"}, "Unknown base rarity: 'Q'"),
+        ("recode", {"query": "abc"}, "Expected a numeric ID, got 'abc'"),
+        ("daily_quest", {"days": 9}, "days must be between 1 and 7, got 9"),
+    ],
+)
+def test_invalid_requests_get_a_readable_error(
+    tb1: TestClient, route: str, params: dict[str, object], error: str
+) -> None:
+    """Bad input is checked up front and answered in plain words (not an exception repr)."""
+    response = tb1.get(f"/api/tb1/{route}", params=params).json()
+
+    assert response["status"] == "ERROR"
+    assert response["error"].startswith(error)

@@ -104,3 +104,9 @@ async def test_unreachable_module_is_named_as_such() -> None:
         resp = await req_mngr.request(session, "http://127.0.0.1:9/api/x")
 
     assert resp.error.startswith("module unreachable")
+
+
+@pytest.mark.parametrize("body", [b"not json", b'{"detail": "oops"}', b'{"detail": [{"loc": []}]}'])
+def test_unexpected_422_body_gives_a_generic_message(body: bytes) -> None:
+    """A 422 body that isn't FastAPI's shape still reads as a plain message."""
+    assert req_mngr._validation_message(body) == "invalid arguments"  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access

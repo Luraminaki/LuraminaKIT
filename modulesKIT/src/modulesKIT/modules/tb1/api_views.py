@@ -246,13 +246,10 @@ class TB1View(generic_api_views.GenericViews):
             A `StandardResponse` wrapping the rendered roll results, or an error
             if `pulls`/`base` were invalid.
         """
-        try:
-            results = self.roller.roll(pulls, pof, base)
-        except ValueError as err:
-            logger.error("%r", err)
-            return StandardResponse[str].fail(repr(err))
-
-        return StandardResponse[str].ok(self.roller.render(results))
+        problem = self.roller.check(pulls, pof, base)
+        if problem is not None:
+            return StandardResponse[str].fail(problem)
+        return StandardResponse[str].ok(self.roller.render(self.roller.roll(pulls, pof, base)))
 
     async def tb1char(self, query: str = "") -> StandardResponse[str]:
         """List one rarity tier of playable characters, or look one up by name.
@@ -404,13 +401,12 @@ class TB1View(generic_api_views.GenericViews):
         if not query:
             return StandardResponse[str].ok(self.recode_catalog.render_list())
 
-        try:
-            pair_id = int(query)
-        except ValueError:
+        if not query.strip().isdecimal():
             return StandardResponse[str].fail(
                 f"Expected a numeric ID, got {query!r}. Use `!tb1.recode` to see the list."
             )
 
+        pair_id = int(query)
         rendered = self.recode_catalog.render_pair(pair_id)
         if rendered is None:
             return StandardResponse[str].fail(
@@ -430,10 +426,7 @@ class TB1View(generic_api_views.GenericViews):
             A `StandardResponse` wrapping the rendered forecast, or an error if
             `days` was out of range.
         """
-        try:
-            entries = self.schedule.forecast(days)
-        except ValueError as err:
-            logger.error("%r", err)
-            return StandardResponse[str].fail(repr(err))
-
-        return StandardResponse[str].ok(self.schedule.render(entries))
+        problem = daily_quest.check_days(days)
+        if problem is not None:
+            return StandardResponse[str].fail(problem)
+        return StandardResponse[str].ok(self.schedule.render(self.schedule.forecast(days)))

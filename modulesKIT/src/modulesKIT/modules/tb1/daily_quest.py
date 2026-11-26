@@ -90,6 +90,20 @@ DAILY_QUEST_NAMES: dict[str, str] = {
 }
 
 
+def check_days(days: int) -> str | None:
+    """Tell what's wrong with a forecast length, if anything.
+
+    Args:
+        days: Number of days asked for.
+
+    Returns:
+        The problem, worded for the user, or `None` if it's in range.
+    """
+    if not MIN_FORECAST_DAYS <= days <= MAX_FORECAST_DAYS:
+        return f"days must be between {MIN_FORECAST_DAYS} and {MAX_FORECAST_DAYS}, got {days}"
+    return None
+
+
 class DailyQuestForecastEntry(BaseModel):
     """One forecasted day's daily-quest slots.
 
@@ -140,12 +154,11 @@ class DailyQuestSchedule:
             One `DailyQuestForecastEntry` per forecasted day, starting with today.
 
         Raises:
-            ValueError: If `days` is out of range.
+            ValueError: If `days` is out of range (see `check_days`): callers check first.
         """
-        if not MIN_FORECAST_DAYS <= days <= MAX_FORECAST_DAYS:
-            raise ValueError(
-                f"days must be between {MIN_FORECAST_DAYS} and {MAX_FORECAST_DAYS}, got {days}"
-            )
+        problem = check_days(days)
+        if problem is not None:
+            raise ValueError(problem)
 
         today = datetime.now(UTC).date()
         entries: list[DailyQuestForecastEntry] = []
