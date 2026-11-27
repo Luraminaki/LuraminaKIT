@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ACTIVITY_REFRESH_SECONDS = 3600
+#: What Discord shows under `/help`'s `path` parameter (Discord cuts it at 100 characters).
+HELP_PATH_DESCRIPTION = "Command or category to open, e.g. tb1 or tb1.item. Empty: everything."
 
 
 class DiscordClient(discord.Client):
@@ -97,13 +99,15 @@ class DiscordClient(discord.Client):
         """Register `/help`, `/status`, `/reload` on `self.tree` (published by `_sync_guild`)."""
 
         @self.tree.command(name="help", description="List available commands.")
-        # `path` stays out of `Args:` (hence D417): discord.py would publish its entry as
-        # the parameter's description in Discord, a user-visible change.
-        async def slash_help(interaction: discord.Interaction, path: str = "") -> None:  # noqa: D417 -- see above
+        # What Discord shows under the parameter: set here, not read from the docstring,
+        # so rewording the docstring can't change what users see.
+        @app_commands.describe(path=HELP_PATH_DESCRIPTION)
+        async def slash_help(interaction: discord.Interaction, path: str = "") -> None:
             """Answer `/help [path]` with the command tree at `path`.
 
             Args:
                 interaction: The slash-command interaction.
+                path: Dotted command or category to open (`tb1.item`); empty for the root.
             """
             await self._send_interaction(
                 interaction, build_help_text(self.commands, self.prefix, path.lower())

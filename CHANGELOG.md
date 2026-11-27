@@ -37,6 +37,9 @@ independently, so each release heading lists the version of each one (their
   startup.
 - modulesKIT: tb1 pact rolls (`!tb1.utils.roll`) no longer rebuild the unit pool on every
   roll.
+- LuraminaKIT: `/help`'s `path` parameter is described in Discord ("Command or category to
+  open, e.g. tb1 or tb1.item. Empty: everything.") instead of showing "…". It appears
+  once the bot restarts and republishes its slash commands.
 
 ### Fixed
 

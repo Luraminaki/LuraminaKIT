@@ -45,10 +45,6 @@ IMPLICIT_PARAMETERS = {"self", "cls"}
 PROPERTY_DECORATORS = {"property", "cached_property"}
 #: Decorators of pydantic validators (raising is how they report errors).
 VALIDATOR_DECORATORS = {"field_validator", "model_validator"}
-#: Decorators of discord.py slash commands (``@tree.command(...)``). discord.py publishes the
-#: ``Args:`` entries of their parameters as the descriptions users see in Discord, so only the
-#: interaction (their first parameter, never published) must be documented.
-SLASH_COMMAND_DECORATORS = {"command"}
 TEST_PREFIX = "test_"
 #: Longest module allowed (owner's rule): split by responsibility beyond it.
 MAX_LINES = 500
@@ -176,8 +172,6 @@ def args_problems(function: Function, doc: str) -> list[str]:
         The problem, if any.
     """
     expected = parameters(function)
-    if decorator_names(function) & SLASH_COMMAND_DECORATORS:
-        expected = expected[:1]
     if not expected:
         return []
     args = section(doc, "Args")

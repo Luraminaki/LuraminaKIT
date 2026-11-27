@@ -9,6 +9,7 @@ import pytest
 from discord import app_commands
 
 from LuraminaKIT.modules.clients import discord_client
+from LuraminaKIT.modules.clients.discord_client import HELP_PATH_DESCRIPTION
 from LuraminaKIT.modules.helpers import host_metrics
 from LuraminaKIT.modules.helpers.command_dispatch import CommandReply
 from tests.luraminakit.fakes import (
@@ -207,6 +208,30 @@ async def run_slash(client: "DiscordClient", name: str, interaction: FakeInterac
     command = client.tree.get_command(name)
     assert isinstance(command, app_commands.Command)
     await command.callback(interaction)  # pyright: ignore[reportCallIssue, reportArgumentType]
+
+
+def test_help_path_is_described_to_users(client: "DiscordClient") -> None:
+    """`/help`'s `path` shows the `describe()` text in Discord, not the docstring's."""
+    command = client.tree.get_command("help")
+    assert isinstance(command, app_commands.Command)
+
+    (path,) = command.to_dict(client.tree)["options"]
+
+    assert path["name"] == "path"
+    assert path["description"] == HELP_PATH_DESCRIPTION
+
+
+def test_every_slash_parameter_has_a_description(client: "DiscordClient") -> None:
+    """No slash parameter is published with discord.py's "…" placeholder."""
+    placeholders = [
+        f"/{command.name} {parameter.name}"
+        for command in client.tree.get_commands()
+        if isinstance(command, app_commands.Command)
+        for parameter in command.parameters
+        if parameter.description == "\N{HORIZONTAL ELLIPSIS}"
+    ]
+
+    assert not placeholders
 
 
 @pytest.mark.parametrize("owner_id", [OWNER_ID, None])
