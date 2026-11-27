@@ -2,7 +2,6 @@
 
 import http.server
 import json
-import socket
 import subprocess
 import threading
 from typing import TYPE_CHECKING, cast, final, override
@@ -275,10 +274,6 @@ def test_an_http_error_still_counts_as_answering(not_found_port: int) -> None:
     assert run._answers(f"http://127.0.0.1:{not_found_port}/x")  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
 
 
-def test_nothing_listening_is_not_answering() -> None:
+def test_nothing_listening_is_not_answering(refused_port: int) -> None:
     """A refused connection means the module isn't up yet."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port: int = sock.getsockname()[1]
-
-    assert not run._answers(f"http://127.0.0.1:{port}/x")  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
+    assert not run._answers(f"http://127.0.0.1:{refused_port}/x")  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access

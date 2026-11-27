@@ -1,7 +1,6 @@
 """The llm module's `/chat`: every completion server failure worded for the user."""
 
 import asyncio
-import socket
 from typing import TYPE_CHECKING
 
 import pydantic
@@ -206,12 +205,9 @@ async def test_timeout_says_how_long_it_waited(view: LlmView, server: "TestServe
     assert response["error"] == "The completion server gave no reply within 0.1s."
 
 
-async def test_unreachable_server_asks_whether_it_runs(view: LlmView) -> None:
+async def test_unreachable_server_asks_whether_it_runs(view: LlmView, refused_port: int) -> None:
     """Nothing listening (the usual case: llama-server not started) is said plainly."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port: int = sock.getsockname()[1]
-    base_url = f"http://127.0.0.1:{port}"
+    base_url = f"http://127.0.0.1:{refused_port}"
 
     response = await chat_with(view, base_url)
 

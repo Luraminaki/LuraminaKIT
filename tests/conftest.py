@@ -2,6 +2,7 @@
 
 import logging
 import pathlib
+import socket
 from typing import TYPE_CHECKING
 
 import pytest
@@ -50,3 +51,20 @@ def app_config() -> "AppConfig":
         The validated configuration.
     """
     return load_app_config(MODULES_CONFIG, version="test")
+
+
+@pytest.fixture(name="refused_port")
+def fixture_refused_port() -> "Iterator[int]":
+    """Hold a loopback port that refuses connections for the whole test.
+
+    The socket stays bound but never listens, so nothing else can take the port and a connect
+    to it is refused at once (on Linux). Binding, closing and reusing the number instead races
+    with whatever the system hands that port to next.
+
+    Yields:
+        The port.
+    """
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port: int = sock.getsockname()[1]
+        yield port

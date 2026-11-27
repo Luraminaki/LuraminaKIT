@@ -1,7 +1,6 @@
 """HTTP calls to the modules, against a real local server."""
 
 import asyncio
-import socket
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -169,22 +168,10 @@ async def test_success_is_parsed(server: "BaseTestServer") -> None:
     assert resp.data == "hello"
 
 
-def free_port() -> int:
-    """Find a loopback port nothing listens on.
-
-    Returns:
-        A port that was just bound, then released.
-    """
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port: int = sock.getsockname()[1]
-    return port
-
-
-async def test_unreachable_module_is_named_as_such() -> None:
+async def test_unreachable_module_is_named_as_such(refused_port: int) -> None:
     """Nothing listening on the port: the error says the module is unreachable."""
     async with aiohttp.ClientSession() as session:
-        resp = await req_mngr.request(session, f"http://127.0.0.1:{free_port()}/api/x")
+        resp = await req_mngr.request(session, f"http://127.0.0.1:{refused_port}/api/x")
 
     assert resp.error == "module unreachable (ClientConnectorError)"
 
@@ -220,9 +207,9 @@ async def test_request_bytes_failure_is_none(
     assert fetched is None
 
 
-async def test_request_bytes_unreachable_is_none() -> None:
+async def test_request_bytes_unreachable_is_none(refused_port: int) -> None:
     """Nothing listening: no attachment, not an exception."""
     async with aiohttp.ClientSession() as session:
-        fetched = await req_mngr.request_bytes(session, f"http://127.0.0.1:{free_port()}/x")
+        fetched = await req_mngr.request_bytes(session, f"http://127.0.0.1:{refused_port}/x")
 
     assert fetched is None
