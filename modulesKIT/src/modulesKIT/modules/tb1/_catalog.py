@@ -293,8 +293,11 @@ class NameIndexedCatalog[EntryT: _Named](ABC):
     def answer(self, query: str) -> str | None:
         """Serve a catalog command's query.
 
+        An entry name wins over a listing of the same name: `!tb1.item Species` is the
+        Species item's card, the Species category being reachable from `/help`.
+
         Args:
-            query: Empty (usage hint), `random`, a listing name, or an entry name.
+            query: Empty (usage hint), `random`, an entry name, or a listing name.
 
         Returns:
             The text to send, or `None` if `query` matches nothing.
@@ -303,11 +306,10 @@ class NameIndexedCatalog[EntryT: _Named](ABC):
             return self.render_usage()
         if query.strip().lower() == RANDOM_QUERY:
             return self.render_entry(random.choice(self.entries))
-        listing = self.render_listing(query)
-        if listing is not None:
-            return listing
         entry = self.find(query)
-        return None if entry is None else self.render_entry(entry)
+        if entry is not None:
+            return self.render_entry(entry)
+        return self.render_listing(query)
 
 
 class RarityEntry(BaseModel):

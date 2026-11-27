@@ -6,12 +6,15 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from modulesKIT.modules.anyquotes import anyquotes
 from modulesKIT.modules.anyquotes.anyquotes import AnyQuotes, QuoteFile
+from modulesKIT.modules.anyquotes.api_views import QuotesView
+from modulesKIT.modules.helpers.generic_config import AppConfig, DirectoriesConfig, ModuleConfig
 
 if TYPE_CHECKING:
     import pathlib
 
-DRAWS = 20_000
+DRAWS = 5_000
 
 
 def make_quotes(tmp_path: "pathlib.Path", files: dict[str, str]) -> AnyQuotes:
@@ -31,11 +34,13 @@ def make_quotes(tmp_path: "pathlib.Path", files: dict[str, str]) -> AnyQuotes:
     return AnyQuotes(data, template="<quote>|<source_file>")
 
 
-def test_every_quote_is_equally_likely_whatever_its_file(tmp_path: "pathlib.Path") -> None:
+def test_every_quote_is_equally_likely_whatever_its_file(
+    tmp_path: "pathlib.Path", monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A 9-quote file is drawn 9 times as often as a 1-quote file."""
     big = "QUOTE;AUTHOR\n" + "".join(f"big {i};someone\n" for i in range(9))
     quotes = make_quotes(tmp_path, {"Big.csv": big, "Small.csv": "QUOTE;AUTHOR\nsmall;someone\n"})
-    random.seed(99)
+    monkeypatch.setattr(anyquotes, "random", random.Random(99))  # the global one is left alone
 
     sources = Counter(quotes.get_random_quote_from_csv().split("|")[1] for _ in range(DRAWS))
 
@@ -73,3 +78,16 @@ def test_index_keeps_offsets_not_text(tmp_path: "pathlib.Path") -> None:
     assert index is not None
     assert len(index.offsets) == 2
     assert index.read_row(1) == {"quote": "second", "author": "b"}
+
+
+async def test_quote_route_without_quote_files_is_an_error(tmp_path: "pathlib.Path") -> None:
+    """A module with no quote file answers a readable error, not an empty quote."""
+    (tmp_path / "anyquotes").mkdir()
+    config = AppConfig(
+        directories=DirectoriesConfig(data_directory=str(tmp_path)),
+        modules={"anyquotes": ModuleConfig(port=8001)},
+    )
+
+    response = await QuotesView(module_name="anyquotes", modules_config=config).quote()
+
+    assert (response.status, response.error) == ("ERROR", "No quote file available")

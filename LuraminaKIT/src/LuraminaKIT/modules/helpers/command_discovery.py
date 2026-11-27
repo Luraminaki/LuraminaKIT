@@ -29,18 +29,22 @@ class CommandEntry(RouteDescriptor):
     category_help: dict[str, CategoryHelp]
 
 
-def log_message(message: "discord.Message") -> None:
+def log_message(message: "discord.Message", level: int) -> None:
     """Log an incoming Discord message's metadata and content.
 
     Args:
         message: The message to log.
+        level: Logging level (commands at INFO, other traffic at DEBUG).
     """
+    if not logger.isEnabledFor(level):
+        return
     guild_name: str = message.guild.name if message.guild is not None else ""
     channel_name: str = getattr(message.channel, "name", "")
 
     if message.attachments:
         for attachement in message.attachments:
-            logger.info(
+            logger.log(
+                level,
                 "%s/%s - %s: %s (%s)",
                 guild_name,
                 channel_name,
@@ -50,8 +54,8 @@ def log_message(message: "discord.Message") -> None:
             )
 
     if message.content:
-        logger.info(
-            "%s/%s - %s: %s", guild_name, channel_name, message.author.name, message.content
+        logger.log(
+            level, "%s/%s - %s: %s", guild_name, channel_name, message.author.name, message.content
         )
 
 

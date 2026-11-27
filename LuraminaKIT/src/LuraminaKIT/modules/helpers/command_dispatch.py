@@ -9,7 +9,7 @@ rendering in `status_embed.py`.
 import asyncio
 import logging
 import urllib.parse
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from contractsKIT import StatusFunction
 from LuraminaKIT.modules.helpers import req_mngr
@@ -61,12 +61,24 @@ def _match_params(
     return matched
 
 
+class CommandReply(NamedTuple):
+    """What a module command answered.
+
+    Attributes:
+        text: The text to send (an error message worded for the user if it failed).
+        ok: Whether the module succeeded; a failed command's attachments aren't sent.
+    """
+
+    text: str
+    ok: bool
+
+
 async def process_command(
     session: "aiohttp.ClientSession",
     base_route: str,
     command: "CommandEntry",
     command_params: list[str],
-) -> str:
+) -> CommandReply:
     """Call a discovered command's route, forwarding any user-supplied arguments.
 
     Args:
@@ -78,8 +90,8 @@ async def process_command(
 
     Returns:
         The command's response, or a fallback error message describing what went
-        wrong. `''` when the module succeeded with no text (`data` empty or `None`):
-        `DiscordClient._send` then sends the attachments alone, or nothing.
+        wrong. Its text is `''` when the module succeeded with no text (`data` empty
+        or `None`): `DiscordClient._send` then sends the attachments alone, or nothing.
     """
     api_route: str = f"{base_route}:{command.port}{command.path}"
 
@@ -93,13 +105,14 @@ async def process_command(
     if resp.status != StatusFunction.SUCCESS:
         logger.error("Module %s: %s", command.name, resp.error)
         help_hint = f" -- see `/help path:{command.name}` for usage."
-        return (
+        text = (
             f"⚠️ `{command.name}` failed: {resp.error}{help_hint}"
             if resp.error
             else f"⚠️ `{command.name}` failed.{help_hint}"
         )
+        return CommandReply(text, ok=False)
 
-    return "" if resp.data is None else str(resp.data)
+    return CommandReply("" if resp.data is None else str(resp.data), ok=True)
 
 
 async def fetch_attachments(

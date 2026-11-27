@@ -13,6 +13,7 @@ line whose value came back `None`/empty, rather than printing "N/A".
 
 import functools
 import logging
+import pathlib
 from typing import TYPE_CHECKING, Any
 
 import cpuinfo
@@ -77,28 +78,65 @@ class HardwareInfo(BaseModel):
     ram_total_gb: float
 
 
+_PROC_CPUINFO = pathlib.Path("/proc/cpuinfo")
+
+
+def _linux_cpu_brand() -> str | None:
+    """Read the CPU model from `/proc/cpuinfo` (Linux, x86): 0.3 ms instead of ~1 s.
+
+    Returns:
+        The first `model name`, or `None` if there is no such file or line (other OSes,
+        most ARM boards).
+    """
+    if not _PROC_CPUINFO.is_file():
+        return None
+    try:
+        text = _PROC_CPUINFO.read_text(encoding="utf-8", errors="replace")
+    except OSError as err:  # unreadable in some sandboxes
+        logger.debug("Can't read %s -- %r", _PROC_CPUINFO, err)
+        return None
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        if key.strip() == "model name":
+            return value.strip()
+    return None
+
+
+def _cpu_brand() -> str | None:
+    """Name the CPU model, the fast way where possible.
+
+    `py-cpuinfo` starts a second Python process to probe the CPU (~1.1 s measured), so
+    it's only the fallback where `/proc/cpuinfo` doesn't name the model.
+
+    Returns:
+        The CPU model, or `None` if no probe could tell.
+    """
+    brand = _linux_cpu_brand()
+    if brand is not None:
+        return brand
+    try:
+        return cpuinfo.get_cpu_info().get("brand_raw")
+    except Exception as err:  # pylint: disable=broad-exception-caught
+        # `py-cpuinfo` has no documented exception surface (it shells out to
+        # OS-specific tools internally) -- broad on purpose, this must never
+        # take `/status` down with it.
+        logger.debug("py-cpuinfo probe failed -- %r", err)
+        return None
+
+
 @functools.lru_cache(maxsize=1)
 def static_hardware_info() -> HardwareInfo:
     """Collect this host's static hardware capabilities, cached after the first call.
 
     None of this (CPU model, core counts, RAM size) changes for the life of
     the process, so there's no reason to re-probe it on every `/status` call
-    -- `py-cpuinfo` in particular isn't instant, it parses `/proc/cpuinfo` or
-    shells out to `wmic`/`sysctl` depending on the OS.
+    (see `_cpu_brand` for the slow part).
 
     Returns:
         Best-effort hardware info -- individual fields are `None` if their
         specific probe failed or isn't supported on this OS; never raises.
     """
-    cpu_brand: str | None = None
-    try:
-        cpu_brand = cpuinfo.get_cpu_info().get("brand_raw")
-    except Exception as err:  # pylint: disable=broad-exception-caught
-        # `py-cpuinfo` has no documented exception surface (it shells out to
-        # OS-specific tools internally) -- broad on purpose, this must never
-        # take `/status` down with it.
-        logger.debug("py-cpuinfo probe failed -- %r", err)
-
+    cpu_brand = _cpu_brand()
     freq = psutil.cpu_freq()
     cpu_max_ghz = (freq.max or freq.current) / 1000 if freq else None
 

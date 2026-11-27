@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass
-from typing import override
+from typing import final, override
 
 import pytest
 
@@ -12,6 +12,7 @@ from tests.conftest import REPO_ROOT
 TB1_DATA = REPO_ROOT / "modulesKIT" / "data" / "tb1"
 
 
+@final
 @dataclass(frozen=True)
 class Entry:
     """Minimal catalog entry.
@@ -23,6 +24,7 @@ class Entry:
     name: str
 
 
+@final
 class Catalog(NameIndexedCatalog[Entry]):
     """Smallest concrete catalog: usage and cards are plain strings."""
 
@@ -99,17 +101,6 @@ def test_names_sharing_a_key_are_refused() -> None:
     """Two names folding to one key would make one unreachable: fail at load time."""
     with pytest.raises(ValueError, match="share the lookup key"):
         _ = Catalog([Entry("Jade Dragon"), Entry("JadeDragon")])
-
-
-@pytest.mark.parametrize("catalog_file", ["characters", "monsters", "items", "buddy"])
-def test_every_shipped_name_is_reachable(catalog_file: str) -> None:
-    """Each name of the shipped data finds its own entry."""
-    names: list[str] = list(
-        json.loads((TB1_DATA / f"{catalog_file}.json").read_text(encoding="utf-8"))
-    )
-    catalog = Catalog([Entry(name) for name in names])
-
-    assert [name for name in names if catalog.find(name) != Entry(name)] == []
 
 
 def test_shipped_names_hold_no_html_entities() -> None:

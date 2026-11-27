@@ -128,15 +128,20 @@ class PactRoller:
         """
         data_path = data_dir / "pact.json"
         self.pact: PactPool = PactPool.from_file(data_path)
+        # Both possible pools, built once: a roll used to rebuild its pool three times.
+        # Tuples, so a roll can never alter the shared pool.
+        self._pools: dict[bool, dict[str, tuple[str, ...]]] = {
+            pof: self._build_pool(pof) for pof in (False, True)
+        }
 
-    def _build_pool(self, pof: bool) -> dict[str, list[str]]:
-        """Build a per-call copy of the unit pool, PoF units removed and special-pact units added.
+    def _build_pool(self, pof: bool) -> dict[str, tuple[str, ...]]:
+        """Build the unit pool, PoF units removed and special-pact units added.
 
         Args:
             pof: Whether Pact of Fellowship has been completed.
 
         Returns:
-            Rarity -> candidate unit names for this roll.
+            Rarity -> candidate unit names.
         """
         pool: dict[str, list[str]] = {
             tier: list(names) for tier, names in self.pact.base_units.items()
@@ -150,7 +155,7 @@ class PactRoller:
             for tier, units in special_units.items():
                 pool.setdefault(tier, []).extend(units)
 
-        return pool
+        return {tier: tuple(names) for tier, names in pool.items()}
 
     def check(self, pulls: int, pof: bool, base: str) -> str | None:
         """Tell what's wrong with a roll request, if anything.
@@ -168,7 +173,7 @@ class PactRoller:
         rates = self.pact.rates.get(base.strip().upper())
         if rates is None:
             return f"Unknown base rarity: {base!r}, expected one of {self.pact.rarities}"
-        pool = self._build_pool(pof)
+        pool = self._pools[pof]
         empty = [rarity for rarity, rate in rates.items() if rate > 0 and not pool.get(rarity)]
         if empty:
             return f"No unit left in the pool at rarity {', '.join(empty)}"
@@ -192,7 +197,7 @@ class PactRoller:
         if problem is not None:
             raise ValueError(problem)
 
-        pool = self._build_pool(pof)
+        pool = self._pools[pof]
         rates = self.pact.rates[base.strip().upper()]
 
         # Weighted draw on the real (fractional) rates: an integer draw in [0, 100)

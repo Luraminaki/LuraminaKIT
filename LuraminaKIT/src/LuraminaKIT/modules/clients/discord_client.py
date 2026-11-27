@@ -243,13 +243,14 @@ class DiscordClient(discord.Client):
         self.http_session = aiohttp.ClientSession()
         self.start_time = time.monotonic()
         host_metrics.prime_cpu_load()
-        # Probing the CPU model takes ~1 s: do it now, off the loop, so `/status` doesn't.
-        _ = await asyncio.to_thread(host_metrics.static_hardware_info)
-
-        app_info = await self.application_info()
+        # The hardware probe (cached for `/status`) runs off the loop, alongside the two
+        # network calls instead of before them: it can take ~1 s where py-cpuinfo is used.
+        _, app_info, _ = await asyncio.gather(
+            asyncio.to_thread(host_metrics.static_hardware_info),
+            self.application_info(),
+            self.get_modules(),
+        )
         self.owner_id = app_info.owner.id
-
-        await self.get_modules()
         self.bg_task = self.loop.create_task(self.update_activity())
 
     @override
@@ -300,20 +301,25 @@ class DiscordClient(discord.Client):
         """Dispatch an incoming Discord message to the matching command, if any.
 
         Messages from bots (this one included) are ignored: two bots sharing a prefix
-        would otherwise answer each other.
+        would otherwise answer each other. Commands and mentions are logged at INFO;
+        the rest of the traffic the bot sees only at DEBUG, so it doesn't push useful
+        lines out of the rotated logs on a busy server.
 
         Args:
             message: The incoming message.
         """
-        log_message(message)
-        if self.user is None or message.author.bot:
+        if self.user is None:
+            return
+        mentioned = message.content.startswith(self.user.mention)
+        parsed = parse_command(message.content, self.prefix)
+        addressed = parsed is not None or mentioned
+        log_message(message, logging.INFO if addressed else logging.DEBUG)
+        if message.author.bot:
             return
 
-        if message.content.startswith(self.user.mention):
+        if mentioned:
             await self._send(message.channel, message.author.mention)
             return
-
-        parsed = parse_command(message.content, self.prefix)
         if parsed is None:
             return
 
@@ -336,15 +342,18 @@ class DiscordClient(discord.Client):
         """
         session = self._session()
         async with channel.typing():
-            text, attachments = await asyncio.gather(
+            # Fetched alongside the command (most succeed: no extra round trip), but only
+            # sent with a successful reply -- an error plus unrelated images would mislead.
+            reply, attachments = await asyncio.gather(
                 process_command(session, self.modules_base_route, command, args),
                 fetch_attachments(session, self.modules_base_route, command),
             )
             self.commands_run += 1
             files = [
-                discord.File(io.BytesIO(content), filename=name) for content, name in attachments
+                discord.File(io.BytesIO(content), filename=name)
+                for content, name in (attachments if reply.ok else [])
             ]
-            await self._send(channel, text, files or None)
+            await self._send(channel, reply.text, files or None)
 
     async def _suggest(self, channel: discord.abc.Messageable, name: str) -> None:
         """Suggest close command names for an unknown one; stay silent if none is close.

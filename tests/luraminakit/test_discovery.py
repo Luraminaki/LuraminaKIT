@@ -52,6 +52,22 @@ def test_parse_command(content: str, expected: "tuple[str, list[str]] | None") -
     assert parse_command(content, "!") == expected
 
 
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("??tb1.char z", ("tb1.char", ["z"])),
+        ("??TB1.CHÁR Λ", ("tb1.chár", ["Λ"])),  # non-ASCII name lowercased, args untouched
+        ("?tb1.char", None),  # half the prefix
+        ("????", None),
+    ],
+)
+def test_parse_command_with_a_multi_character_prefix(
+    content: str, expected: "tuple[str, list[str]] | None"
+) -> None:
+    """The configurable prefix may be longer than one character."""
+    assert parse_command(content, "??") == expected
+
+
 def test_first_module_keeps_a_contested_name() -> None:
     """Two modules claiming one name: the first in configuration order keeps it."""
     first = build_commands(8001, manifest("alpha", "shared", "a_only"))

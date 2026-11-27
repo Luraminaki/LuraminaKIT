@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+_SHOWN_ID_DIGITS = 12  # an absurdly long ID is echoed back cut to this length
+
 
 def _make_event_handler(
     catalog: events.EventCatalog, key: str
@@ -352,7 +354,7 @@ class TB1View(generic_api_views.GenericViews):
             A `StandardResponse` wrapping the matching info card(s), or an error
             if `query` was empty or matched nothing.
         """
-        if not query:
+        if not query.strip():
             return StandardResponse[str].fail(
                 "Give a name to search for, e.g. `!tb1.search Bahamut`."
             )
@@ -401,17 +403,29 @@ class TB1View(generic_api_views.GenericViews):
         if not query:
             return StandardResponse[str].ok(self.recode_catalog.render_list())
 
-        if not query.strip().isdecimal():
+        digits = query.strip()
+        if not digits.isdecimal():
             return StandardResponse[str].fail(
                 f"Expected a numeric ID, got {query!r}. Use `!tb1.recode` to see the list."
             )
 
-        pair_id = int(query)
-        rendered = self.recode_catalog.render_pair(pair_id)
+        count = len(self.recode_catalog.pairs)
+        significant = digits.lstrip("0") or "0"
+        # More digits than the last ID is out of range anyway; `int` also refuses numbers
+        # past 4300 digits (an HTTP 500 instead of this answer).
+        rendered = (
+            self.recode_catalog.render_pair(int(significant))
+            if len(significant) <= len(str(count))
+            else None
+        )
         if rendered is None:
+            shown = (
+                significant
+                if len(significant) <= _SHOWN_ID_DIGITS
+                else f"{significant[:_SHOWN_ID_DIGITS]}..."
+            )
             return StandardResponse[str].fail(
-                f"No recode pair with ID {pair_id} "
-                + f"(valid range: 1-{len(self.recode_catalog.pairs)})."
+                f"No recode pair with ID {shown} (valid range: 1-{count})."
             )
 
         return StandardResponse[str].ok(rendered)
