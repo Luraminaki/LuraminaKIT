@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from contractsKIT import CategoryHelp, ParamDescriptor
+from contractsKIT.manifest import CategoryHelp, ParamDescriptor
 from LuraminaKIT.modules.helpers.command_discovery import build_commands, merge_module_commands
 from LuraminaKIT.modules.helpers.command_help import (
     MAX_CATEGORY_HINT_LENGTH,

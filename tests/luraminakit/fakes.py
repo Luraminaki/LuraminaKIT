@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     import aiohttp
     import discord
 
-    from contractsKIT import CategoryHelp, ParamDescriptor
+    from contractsKIT.manifest import CategoryHelp, ParamDescriptor
 
 BOT_USER_ID = 1
 AUTHOR_ID = 2

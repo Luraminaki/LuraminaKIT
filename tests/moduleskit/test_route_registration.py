@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from contractsKIT import StandardResponse
+from contractsKIT.envelope import StandardResponse
 from modulesKIT.modules.helpers.generic_api_views import GenericViews
 
 if TYPE_CHECKING:

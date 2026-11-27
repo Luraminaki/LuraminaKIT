@@ -135,6 +135,9 @@ class SingleInstanceLock:
 
         The file itself is kept: deleting it while another process waits to open it
         would let two processes lock two different files of the same name.
+
+        Args:
+            *_exc_info: The exception being propagated, if any (ignored: never suppressed).
         """
         if self._file is None:
             return

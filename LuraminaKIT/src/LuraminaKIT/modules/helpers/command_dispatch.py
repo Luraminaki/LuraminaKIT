@@ -11,13 +11,13 @@ import logging
 import urllib.parse
 from typing import TYPE_CHECKING, NamedTuple
 
-from contractsKIT import StatusFunction
+from contractsKIT.envelope import StatusFunction
 from LuraminaKIT.modules.helpers import req_mngr
 
 if TYPE_CHECKING:
     import aiohttp
 
-    from contractsKIT import ParamDescriptor
+    from contractsKIT.manifest import ParamDescriptor
     from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 
 logger = logging.getLogger(__name__)

@@ -9,7 +9,7 @@ Created on Mon Apr 21 13:47:01 2025
 import logging
 from typing import TYPE_CHECKING
 
-from contractsKIT import StandardResponse
+from contractsKIT.envelope import StandardResponse
 from modulesKIT.modules.anyquotes import anyquotes
 from modulesKIT.modules.helpers import generic_api_views
 

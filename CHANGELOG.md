@@ -5,6 +5,22 @@ All notable changes to this monorepo are listed here, newest first. The format f
 independently, so each release heading lists the version of each one (their
 `pyproject.toml` files are the reference); bullets name the package they concern.
 
+## Unreleased
+
+### Added
+
+- Convention tests enforcing the code rules on every run: complete Google docstrings and
+  imports from the defining module (`tests/test_conventions.py`), no dead code
+  (`tests/test_unused.py`), no duplicated logic or pure forwarders
+  (`tests/test_duplication.py`), radon complexity grade B at most
+  (`tests/test_complexity.py`), and modules of 500 lines at most.
+
+### Changed
+
+- modulesKIT, LuraminaKIT: contractsKIT names are imported from their defining modules
+  (`contractsKIT.envelope`, `contractsKIT.manifest`...); the package-level re-exports stay
+  for outside users.
+
 ## 2026-11-25 — contractsKIT 0.2.0, modulesKIT 0.1.0, LuraminaKIT 0.2.0
 
 ### Added

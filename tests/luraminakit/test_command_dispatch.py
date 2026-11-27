@@ -10,7 +10,8 @@ import uvicorn
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from contractsKIT import ModuleManifest, ParamDescriptor, StandardResponse
+from contractsKIT.envelope import StandardResponse
+from contractsKIT.manifest import ModuleManifest, ParamDescriptor
 from LuraminaKIT.modules.helpers import command_dispatch, req_mngr
 from LuraminaKIT.modules.helpers.command_discovery import build_commands
 from LuraminaKIT.modules.helpers.command_dispatch import CommandReply
@@ -84,17 +85,8 @@ def install(
     return recorder
 
 
-def match(params: list[ParamDescriptor], words: list[str]) -> dict[str, str]:
-    """Run the private positional matcher.
-
-    Args:
-        params: Declared parameters.
-        words: Words typed by the user.
-
-    Returns:
-        Parameter name -> value.
-    """
-    return command_dispatch._match_params(params, words)  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
+#: The private positional matcher, aliased once so the tests call it without suppressions.
+match = command_dispatch._match_params  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
 
 
 def test_last_param_absorbs_remaining_words() -> None:

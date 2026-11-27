@@ -13,12 +13,8 @@ from typing import TYPE_CHECKING
 import pydantic
 from fastapi import APIRouter
 
-from contractsKIT import (
-    CategoryHelp,
-    ModuleManifest,
-    RouteDescriptor,
-    StandardResponse,
-)
+from contractsKIT.envelope import StandardResponse
+from contractsKIT.manifest import CategoryHelp, ModuleManifest, RouteDescriptor
 from modulesKIT.modules.helpers import command_help
 
 if TYPE_CHECKING:
@@ -26,9 +22,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
-    from contractsKIT import (
-        ParamDescriptor,
-    )
+    from contractsKIT.manifest import ParamDescriptor
     from modulesKIT.modules.helpers.generic_config import AppConfig
 
 logger = logging.getLogger(__name__)

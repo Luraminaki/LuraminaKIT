@@ -19,7 +19,8 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from contractsKIT import configure_launcher_logging, load_launcher_config
+from contractsKIT.launcher import load_launcher_config
+from contractsKIT.logging_utils import configure_launcher_logging
 from modulesKIT.modules.helpers.generic_config import AppConfig
 
 if TYPE_CHECKING:
@@ -44,6 +45,14 @@ def generic_create_app(config: "AppConfig", module_views: "GenericViews") -> Fas
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> "AsyncGenerator[None]":
+        """Serve the app, then release the views' resources on shutdown.
+
+        Args:
+            _app: The app (unused: the views are already in scope).
+
+        Yields:
+            Control to the running app.
+        """
         yield
         await module_views.aclose()
 
@@ -172,9 +181,26 @@ def generic_launcher(script_file: str, view_class: type["GenericViews"]) -> None
     launcher_logger = logging.getLogger(app_name)
 
     def create_app(config: AppConfig, name: str) -> FastAPI:
+        """Build the module's app around a fresh instance of its views.
+
+        Args:
+            config: The validated modulesKIT configuration.
+            name: The module's name.
+
+        Returns:
+            The configured `FastAPI` application.
+        """
         return generic_create_app(config, view_class(module_name=name, modules_config=config))
 
     def main(conf: AppConfig) -> int:
+        """Build the app and serve it with uvicorn until it stops.
+
+        Args:
+            conf: The validated modulesKIT configuration.
+
+        Returns:
+            The process exit code: 0 on a clean stop, 1 if the app failed or crashed.
+        """
         try:
             launcher_logger.info("Creating APP: %s", app_name)
             app = create_app(conf, app_name)

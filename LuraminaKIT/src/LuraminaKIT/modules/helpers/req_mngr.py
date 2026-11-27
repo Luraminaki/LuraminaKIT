@@ -17,7 +17,7 @@ import aiohttp
 import pydantic
 from pydantic import BaseModel
 
-from contractsKIT import StandardResponse
+from contractsKIT.envelope import StandardResponse
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ async def request(
     session: aiohttp.ClientSession,
     api_route: str,
     # aiohttp's own ClientTimeout is the idiomatic way to bound an aiohttp request.
-    timeout: float = DEFAULT_TIMEOUT_SECONDS,  # noqa: ASYNC109
+    timeout: float = DEFAULT_TIMEOUT_SECONDS,  # noqa: ASYNC109 -- see above
 ) -> StandardResponse[object]:
     """Issue a GET request against a modulesKIT route and parse its `StandardResponse`.
 

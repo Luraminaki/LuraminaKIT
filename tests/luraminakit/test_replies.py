@@ -7,7 +7,7 @@ import discord
 import pydantic
 import pytest
 
-from contractsKIT import StandardResponse
+from contractsKIT.envelope import StandardResponse
 from LuraminaKIT.modules.helpers import command_dispatch, req_mngr
 from LuraminaKIT.modules.helpers.settings import BotParams
 from tests.luraminakit.fakes import FakeChannel, FakeMessage, cast_session, command_entry

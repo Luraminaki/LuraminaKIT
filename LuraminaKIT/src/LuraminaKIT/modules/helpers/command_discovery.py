@@ -10,12 +10,12 @@ import logging
 from typing import TYPE_CHECKING
 
 # CategoryHelp is needed at runtime: pydantic evaluates CommandEntry's annotations.
-from contractsKIT import CategoryHelp, RouteDescriptor
+from contractsKIT.manifest import CategoryHelp, RouteDescriptor
 
 if TYPE_CHECKING:
     import discord
 
-    from contractsKIT import ModuleManifest
+    from contractsKIT.manifest import ModuleManifest
 
 logger = logging.getLogger(__name__)
 

@@ -11,7 +11,7 @@ If you haven't set up the project yet, see [`INSTALL.md`](INSTALL.md) first.
 - **`logging_utils.py`** / **`logreset.py`** — `configure_launcher_logging`, shared rotating-file logging setup used by both projects' launcher scripts (level from `LOG_LEVEL`, console output off with `LOG_TO_CONSOLE=0`).
 - **`launcher.py`** — `load_launcher_config`, the `-c/--configuration` argument and config-file loading shared by both projects' launchers.
 
-Everything public is re-exported from the package itself (`from contractsKIT import StandardResponse, ...`): `CategoryHelp`, `ModuleManifest`, `ParamDescriptor`, `RouteDescriptor`, `StandardResponse`, `StatusFunction`, `configure_launcher_logging`, `load_launcher_config`.
+Everything public is re-exported from the package itself (`from contractsKIT import StandardResponse, ...`) for outside users; code of this repository imports each name from its defining module instead (`from contractsKIT.envelope import StandardResponse`, checked by `tests/test_conventions.py`). The re-exported names: `CategoryHelp`, `ModuleManifest`, `ParamDescriptor`, `RouteDescriptor`, `StandardResponse`, `StatusFunction`, `configure_launcher_logging`, `load_launcher_config`.
 
 ## Before changing anything here, ask
 

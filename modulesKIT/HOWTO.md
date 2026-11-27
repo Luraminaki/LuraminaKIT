@@ -52,7 +52,8 @@ import logging
 
 from typing import TYPE_CHECKING
 
-from contractsKIT import ParamDescriptor, StandardResponse
+from contractsKIT.envelope import StandardResponse
+from contractsKIT.manifest import ParamDescriptor
 from modulesKIT.modules.helpers import generic_api_views
 
 if TYPE_CHECKING:
@@ -230,7 +231,8 @@ This codebase follows a few conventions consistently — match them:
 - Pydantic models for structured data, never raw `dict`s passed around as if typed (see `Quote`/`QuoteFile` in `anyquotes.py`).
 - No `typing.Any` — use a real type, or `object` if the value is genuinely unnarrowed at that point.
 - `if TYPE_CHECKING: from ... import X` + a quoted `'X'` annotation for any import used *only* in a type hint (never instantiated/called in that file).
-- Google-style docstrings (`Args:`, `Returns:`, `Raises:`) on public classes/functions.
+- Google-style docstrings on every function, private and nested ones included: `Args:` names every parameter, plus `Returns:` / `Yields:` / `Raises:` when the function returns, yields or raises (`tests/test_conventions.py` enforces it).
+- Import a name from the module that defines it (`from contractsKIT.envelope import StandardResponse`), not through a package that re-exports it.
 - Logging via `logger.info("...%s...", value)` / lazy `%s`/`%r` placeholders — never f-strings inside a `logger.*()` call. Create the logger with `logging.getLogger(__name__)` and never set its level: the launcher sets it once (`LOG_LEVEL`).
 - Domain classes take only what they use (`AnyQuotes(data_dir, template)`, `PactRoller(data_dir)`), as required arguments — no "optional, then raise if `None`" parameters.
 - Return `StandardResponse[T].ok(...)` / `StandardResponse[T].fail(...)` from every route, never a hand-rolled dict -- explicitly parameterized (e.g. `StandardResponse[str].ok(...)`), not the bare `StandardResponse.ok(...)` form. The bare form still runs fine, but accessing a `@classmethod` through an unparameterized generic class is a known basedpyright inference gap that collapses `T` to `Unknown` and cascades into dozens of spurious warnings at every call site.

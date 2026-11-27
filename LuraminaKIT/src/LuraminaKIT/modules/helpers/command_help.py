@@ -8,7 +8,7 @@ import difflib
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from contractsKIT import CategoryHelp, ParamDescriptor
+    from contractsKIT.manifest import CategoryHelp, ParamDescriptor
     from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 
 # Hard cap on a category's *short* hint (its line in a parent listing) -- a

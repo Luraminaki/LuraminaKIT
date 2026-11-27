@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from contractsKIT import configure_launcher_logging, load_launcher_config
+from contractsKIT.launcher import load_launcher_config
+from contractsKIT.logging_utils import configure_launcher_logging
 
 if TYPE_CHECKING:
     import pathlib
@@ -39,6 +40,17 @@ def test_unusable_config_exits_with_an_error(
     monkeypatch.setattr("sys.argv", ["main.py", *(["-c", str(path)] if given else [])])
 
     def validate(file: "pathlib.Path") -> object:
+        """Accept any JSON object.
+
+        Args:
+            file: The configuration file.
+
+        Returns:
+            Its parsed content.
+
+        Raises:
+            ValueError: The file holds JSON that is not an object.
+        """
         data = read_json(file)
         if not isinstance(data, dict):
             raise ValueError("not an object")

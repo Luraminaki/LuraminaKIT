@@ -17,7 +17,8 @@ import discord
 import pydantic
 from discord import app_commands
 
-from contractsKIT import ModuleManifest, StatusFunction
+from contractsKIT.envelope import StatusFunction
+from contractsKIT.manifest import ModuleManifest
 from LuraminaKIT.modules.helpers import host_metrics, req_mngr
 from LuraminaKIT.modules.helpers.command_discovery import (
     build_commands,
@@ -96,7 +97,14 @@ class DiscordClient(discord.Client):
         """Register `/help`, `/status`, `/reload` on `self.tree` (published by `_sync_guild`)."""
 
         @self.tree.command(name="help", description="List available commands.")
-        async def slash_help(interaction: discord.Interaction, path: str = "") -> None:
+        # `path` stays out of `Args:` (hence D417): discord.py would publish its entry as
+        # the parameter's description in Discord, a user-visible change.
+        async def slash_help(interaction: discord.Interaction, path: str = "") -> None:  # noqa: D417 -- see above
+            """Answer `/help [path]` with the command tree at `path`.
+
+            Args:
+                interaction: The slash-command interaction.
+            """
             await self._send_interaction(
                 interaction, build_help_text(self.commands, self.prefix, path.lower())
             )
@@ -106,6 +114,11 @@ class DiscordClient(discord.Client):
             description="Show uptime, commands run, memory/CPU/GPU usage, and server count.",
         )
         async def slash_status(interaction: discord.Interaction) -> None:
+            """Answer `/status` with the bot's uptime, usage and host metrics.
+
+            Args:
+                interaction: The slash-command interaction.
+            """
             # Sensors and NVML block: read them off the event loop.
             snapshot = await asyncio.to_thread(host_metrics.collect_snapshot)
             uptime_seconds = time.monotonic() - self.start_time
@@ -118,6 +131,11 @@ class DiscordClient(discord.Client):
             name="reload", description="Re-poll every configured module for new/changed commands."
         )
         async def slash_reload(interaction: discord.Interaction) -> None:
+            """Re-poll every module's routes, for the bot owner only.
+
+            Args:
+                interaction: The slash-command interaction.
+            """
             if interaction.user.id != self.owner_id:
                 _ = await interaction.response.send_message(
                     "Only the bot owner can run this.", ephemeral=True

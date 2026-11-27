@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 import discord
 import pytest
 
-from contractsKIT import ModuleManifest, RouteDescriptor, StandardResponse
+from contractsKIT.envelope import StandardResponse
+from contractsKIT.manifest import ModuleManifest, RouteDescriptor
 from LuraminaKIT.modules.clients.discord_client import DiscordClient
 from LuraminaKIT.modules.helpers import req_mngr
 from LuraminaKIT.modules.helpers.command_discovery import (
@@ -89,6 +90,15 @@ async def test_broken_module_does_not_block_the_others(monkeypatch: pytest.Monke
     }
 
     async def answer(_session: "aiohttp.ClientSession", route: str) -> StandardResponse[object]:
+        """Answer as the module on the route's port would.
+
+        Args:
+            _session: Unused HTTP session.
+            route: The polled URL.
+
+        Returns:
+            The canned answer of that port.
+        """
         port = int(route.rsplit(":", 1)[1].split("/", 1)[0])
         return answers[port]
 

@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi.responses import FileResponse
 
-from contractsKIT import ParamDescriptor, StandardResponse
+from contractsKIT.envelope import StandardResponse
+from contractsKIT.manifest import ParamDescriptor
 from modulesKIT.modules.helpers import generic_api_views
 from modulesKIT.modules.tb1 import (
     buddy,
@@ -55,6 +56,11 @@ def _make_event_handler(
     """
 
     async def handler() -> StandardResponse[str]:
+        """Render the event's info card.
+
+        Returns:
+            The rendered card.
+        """
         return StandardResponse[str].ok(catalog.render(key))
 
     return handler
@@ -78,6 +84,11 @@ def _make_flowchart_handler(
     """
 
     async def handler() -> FileResponse:
+        """Serve the flowchart image.
+
+        Returns:
+            The image file, named after its file on disk.
+        """
         return FileResponse(path, filename=path.name)
 
     return handler

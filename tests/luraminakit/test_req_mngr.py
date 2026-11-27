@@ -9,7 +9,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from contractsKIT import StatusFunction
+from contractsKIT.envelope import StatusFunction
 from LuraminaKIT.modules.helpers import req_mngr
 
 if TYPE_CHECKING:

@@ -25,7 +25,11 @@ The codebase follows a consistent set of conventions everywhere:
 - Pydantic models for structured data — never raw `dict`s passed around as if they were typed.
 - No `typing.Any` — use a real type, or `object` when a value is genuinely unnarrowed at that layer.
 - `if TYPE_CHECKING: from ... import X` + a quoted `'X'` annotation for imports used *only* in a type hint (never instantiated/called at runtime in that file).
-- Google-style docstrings (`Args:`, `Returns:`, `Raises:`) on public classes/functions.
+- Google-style docstrings on every function, private and nested ones included: `Args:` names every parameter, plus `Returns:` / `Yields:` / `Raises:` when the function returns, yields or raises.
+- Import a name from the module that defines it (`from contractsKIT.envelope import StandardResponse`), not through a package that re-exports it.
+- No dead code, no duplicated logic, no function that only forwards its arguments, cyclomatic complexity at most 10 (radon B), modules of 500 lines at most.
+
+These rules are enforced by the test suite itself: `tests/test_conventions.py`, `tests/test_unused.py`, `tests/test_duplication.py` and `tests/test_complexity.py`.
 - Logging via lazy `%s`/`%r` placeholders (`logger.info("...%s", value)`) — never f-strings inside a `logger.*()` call. Each file creates its logger with `logging.getLogger(__name__)` and never sets its level: the launcher sets it once for everything (`LOG_LEVEL`, see [`INSTALL.md`](INSTALL.md)).
 - No `Path.cwd()` — resolve paths relative to `pathlib.Path(__file__).resolve().parent` instead, so behavior never depends on where a script was launched from.
 - Package layout: `pyproject.toml` + src-layout (`<Project>/src/<Project>/...`), no `requirements.txt`. Launcher scripts stay outside `src/`, next to their `config.json`/`data/`/`logs/`.

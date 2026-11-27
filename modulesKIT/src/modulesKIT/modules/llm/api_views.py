@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, override
 
 import aiohttp
 
-from contractsKIT import ParamDescriptor, StandardResponse
+from contractsKIT.envelope import StandardResponse
+from contractsKIT.manifest import ParamDescriptor
 from modulesKIT.modules.helpers import generic_api_views
 from modulesKIT.modules.llm import llm_client
 

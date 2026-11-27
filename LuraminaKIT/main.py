@@ -16,7 +16,8 @@ from typing import TYPE_CHECKING
 import discord
 
 import LuraminaKIT
-from contractsKIT import configure_launcher_logging, load_launcher_config
+from contractsKIT.launcher import load_launcher_config
+from contractsKIT.logging_utils import configure_launcher_logging
 from LuraminaKIT.modules.clients.discord_client import DiscordClient
 from LuraminaKIT.modules.helpers.settings import (
     load_config_file,
