@@ -64,7 +64,8 @@ class HardwareInfo(BaseModel):
 
     Attributes:
         cpu_brand: The CPU's marketing name (e.g. "AMD Ryzen 9 5950X 16-Core
-            Processor"), or `None` if `py-cpuinfo` couldn't determine it.
+            Processor"), or `None` if neither `/proc/cpuinfo` nor
+            `py-cpuinfo` could determine it.
         cpu_physical_cores: Physical core count, or `None` if undetermined.
         cpu_logical_cores: Logical core count (threads), or `None` if undetermined.
         cpu_max_ghz: Rated max clock speed in GHz, or `None` if undetermined.

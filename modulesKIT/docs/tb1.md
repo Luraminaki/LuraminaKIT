@@ -44,10 +44,10 @@ instead of two that can drift apart.
 | `!tb1.utils.dq` (alias `!tb1.dq`) | `GET /api/tb1/daily_quest` | `days` (int, 1-7, default 3, optional) | Forecasts the 41-day daily-quest rotation, starting today (UTC). |
 | `!tb1.char` | `GET /api/tb1/characters` | `query` (rarity grade, name, or `random`; optional) | Lists a rarity tier of TB1's playable roster, or looks up one character by name. See `characters.py`. |
 | `!tb1.mon` | `GET /api/tb1/monsters` | `query` (rarity grade, name, or `random`; optional) | Same shape as `tb1.char`, for monsters. See `monsters.py`. |
-| `!tb1.item` | `GET /api/tb1/items` | `query` (category, name, or `random`; optional) | Lists an item category, or looks up one item by name. See `items.py`. |
+| `!tb1.item` | `GET /api/tb1/items` | `query` (category, name, or `random`; optional) | Lists an item category, or looks up one item by name. An item named like a category wins (`!tb1.item Species` is the Species item's card; that category's listing is no longer shown). See `items.py`. |
 | `!tb1.buddy` | `GET /api/tb1/buddies` | `query`, `filter2` (rarity/wiki-type/Omicron-tier, name, or `random`; both optional) | Lists TB1 companions by rarity, wiki type, or Omicron tier -- combine two of `query`/`filter2` to narrow a listing that's too big on its own (e.g. `!tb1.buddy Z Sword`); a multi-word companion name (`!tb1.buddy Healing Wand`) is looked up as a name when its words aren't filters. See `buddy.py`'s module docstring for why 3 axes exist and how the oversized-listing prompt works. |
-| `!tb1.recode` | `GET /api/tb1/recode` | `query` (1-based pair ID, optional) | Lists every base -> awakened (Λ) recode pair, or shows one pair's wiki links by ID. Resolves across both the character and monster rosters (a recoded monster can "graduate" to a playable character) -- see `recode.py`. |
-| `!tb1.search` | `GET /api/tb1/search` | `query` (name; optional, but an empty query only returns a usage error) | Searches characters/monsters/items/companions at once for a name, instead of requiring you to already know which catalog it's in. Returns every match if a name exists in more than one catalog (e.g. "Bahamut" is both a character and a companion). |
+| `!tb1.recode` | `GET /api/tb1/recode` | `query` (1-based pair ID, optional) | Lists every base -> awakened (Λ) recode pair, or shows one pair's wiki links by ID. A non-numeric query gets an error reply, and so does an ID outside the list, naming the valid range (a very long ID is echoed back cut to 12 digits). Resolves across both the character and monster rosters (a recoded monster can "graduate" to a playable character) -- see `recode.py`. |
+| `!tb1.search` | `GET /api/tb1/search` | `query` (name; optional, but an empty or blank query only returns a usage error) | Searches characters/monsters/items/companions at once for a name, instead of requiring you to already know which catalog it's in. Returns every match if a name exists in more than one catalog (e.g. "Bahamut" is both a character and a companion). |
 | `!<key>`, one per entry in `data/tb1/events.json` (e.g. `!tb1.kino.odin`) | `GET /api/tb1/events/<key>` | none | Info card for one TB1 event/special quest/boss. The 8 events with a flowchart (see below) also send it as a Discord attachment, served from `GET /api/tb1/events/<key>/flowchart`. **`events.json` is the source of truth for the full roster** — not duplicated here as a table, since it's dozens of entries and would drift. At runtime, `/help path:tb1` shows the categories folded (with their command counts), and `/help path:tb1.<category>` (e.g. `/help path:tb1.kino`) lists that category's commands with their aliases; `curl .../api/tb1/url-list` lists them all. |
 
 `!tb1.char`/`!tb1.mon`/`!tb1.item`/`!tb1.buddy` all accept the literal word `random` as
@@ -61,7 +61,7 @@ Latin `O` (`Suoh O` finds `Suoh Ο`); `Ⅱ`/`Ⅲ` forms stay distinct (`Suoh Ο�
 
 `characters.py`/`monsters.py`/`items.py`/`buddy.py` share their name-normalization,
 grid-rendering, name-lookup and query-answering plumbing via `_catalog.py`
-(`NameIndexedCatalog.answer` serves the usage / `random` / listing / name flow of
+(`NameIndexedCatalog.answer` serves the usage / `random` / name / listing flow of
 every catalog command; characters and monsters are two instances of the same
 `RarityCatalog`) -- see that module's own docstring for what's shared and, just as
 importantly, what deliberately isn't. Two names that would match the same lookup

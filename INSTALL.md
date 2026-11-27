@@ -128,7 +128,7 @@ Logs are written next to each project (`modulesKIT/logs/`, `LuraminaKIT/logs/`) 
 
 | Variable | Default | Effect |
 |---|---|---|
-| `LOG_LEVEL` | `INFO` | Log level of every logger (e.g. `LOG_LEVEL=DEBUG python run.py`). An unknown value falls back to `INFO` with a warning. |
+| `LOG_LEVEL` | `INFO` | Log level of every logger (e.g. `LOG_LEVEL=DEBUG python run.py`). At `INFO` the bot logs the commands and mentions it receives; `DEBUG` adds the rest of the chat it sees. An unknown value falls back to `INFO` with a warning. |
 | `LOG_TO_CONSOLE` | (unset) | `0` keeps the log file only, nothing on the console. `run.py` sets it for the modules it starts. |
 
 Only one bot process can run at a time: `LuraminaKIT/logs/luraminakit.lock` holds an OS lock for as long as the bot runs (released automatically when the process ends, even after a crash), and a second instance exits with an error naming the PID of the first.

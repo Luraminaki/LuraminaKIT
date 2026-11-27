@@ -28,11 +28,11 @@ The codebase follows a consistent set of conventions everywhere:
 - Google-style docstrings on every function, private and nested ones included: `Args:` names every parameter, plus `Returns:` / `Yields:` / `Raises:` when the function returns, yields or raises.
 - Import a name from the module that defines it (`from contractsKIT.envelope import StandardResponse`), not through a package that re-exports it.
 - No dead code, no duplicated logic, no function that only forwards its arguments, cyclomatic complexity at most 10 (radon B), modules of 500 lines at most.
-
-These rules are enforced by the test suite itself: `tests/test_conventions.py`, `tests/test_unused.py`, `tests/test_duplication.py` and `tests/test_complexity.py`.
 - Logging via lazy `%s`/`%r` placeholders (`logger.info("...%s", value)`) — never f-strings inside a `logger.*()` call. Each file creates its logger with `logging.getLogger(__name__)` and never sets its level: the launcher sets it once for everything (`LOG_LEVEL`, see [`INSTALL.md`](INSTALL.md)).
 - No `Path.cwd()` — resolve paths relative to `pathlib.Path(__file__).resolve().parent` instead, so behavior never depends on where a script was launched from.
 - Package layout: `pyproject.toml` + src-layout (`<Project>/src/<Project>/...`), no `requirements.txt`. Launcher scripts stay outside `src/`, next to their `config.json`/`data/`/`logs/`.
+
+The docstring, import, dead-code, duplication, complexity and module-length rules are enforced by the test suite itself: `tests/test_conventions.py`, `tests/test_unused.py`, `tests/test_duplication.py` and `tests/test_complexity.py`.
 
 ## Commit conventions
 
@@ -71,9 +71,9 @@ pytest                  # the test suite
 
 All four are expected to pass with no error and no warning. Use `basedpyright`, not `pyright`/`npx pyright`: it's stricter, and a clean `pyright` run doesn't mean a clean `basedpyright` one.
 
-Tests live in [`tests/`](tests), one folder per package (`tests/contractskit/`, `tests/moduleskit/`, `tests/luraminakit/`), plus `tests/test_models.py`, which checks that every pydantic model of the three packages is fully defined. A bug fix comes with a test that fails without it.
+Tests live in [`tests/`](tests), one folder per package (`tests/contractskit/`, `tests/moduleskit/`, `tests/luraminakit/`), plus `tests/test_models.py`, which checks that every pydantic model of the three packages is fully defined, and the convention tests listed under [Style](#style). The whole suite (568 tests) runs in about 2.3 s, uses only loopback servers and never reaches Discord. A bug fix comes with a test that fails without it.
 
-The `dev` group also installs `pylint`, `radon` (complexity) and `vulture` (dead code), configured in the same file, for deeper reviews.
+The `dev` group also installs `pytest-asyncio` and `httpx2` (FastAPI's `TestClient`, used by the module tests, runs on it), plus `pylint`, `radon` (complexity) and `vulture` (dead code), configured in the same file, for deeper reviews.
 
 ## Before committing
 

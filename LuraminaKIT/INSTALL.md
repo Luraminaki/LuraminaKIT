@@ -53,7 +53,7 @@ pip install --upgrade pip
 pip install -e ./contractsKIT -e ./LuraminaKIT
 ```
 
-This pulls in `LuraminaKIT`'s third-party dependencies too (discord.py, aiohttp, pydantic, pydantic-settings, python-dotenv, langchain-text-splitters, psutil, nvidia-ml-py, py-cpuinfo). `nvidia-ml-py` and `py-cpuinfo` feed `/status`'s GPU and CPU readings; `nvidia-ml-py` installs fine without an Nvidia card (its readings are then simply left out).
+This pulls in `LuraminaKIT`'s third-party dependencies too (discord.py, aiohttp, pydantic, pydantic-settings, python-dotenv, langchain-text-splitters, psutil, nvidia-ml-py, py-cpuinfo). `nvidia-ml-py` and `py-cpuinfo` feed `/status`'s GPU and CPU readings (on Linux the CPU model is read from `/proc/cpuinfo`, `py-cpuinfo` being the fallback); `nvidia-ml-py` installs fine without an Nvidia card (its readings are then simply left out).
 
 ## 5. Configure
 

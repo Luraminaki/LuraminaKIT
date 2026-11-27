@@ -17,8 +17,9 @@ Other things worth knowing:
 
 - `@<bot>` (a plain mention) gets a simple mention back.
 - Messages from bots (this one included) are ignored, so two bots sharing a prefix never answer each other.
+- Commands and mentions are logged at `INFO`; the rest of the chat the bot sees only at `DEBUG` (`LOG_LEVEL=DEBUG`), so a busy server doesn't push useful lines out of the rotated logs.
 - An unknown `!command` gets a "did you mean ...?" reply only when a close match exists; otherwise the bot stays silent (it's probably another bot's command).
-- Failures are worded for users: a wrong argument names the parameter and the problem, a slow module says how long it was given (5 s by default, more for routes that advertise their own `timeout`, like `llm.chat`), an unreachable one says so.
+- Failures are worded for users: a wrong argument names the parameter and the problem, a slow module says how long it was given (5 s by default, more for routes that advertise their own `timeout`, like `llm.chat`), an unreachable one says so. A failed command's attachments are not sent.
 - Modules are matched to LuraminaKIT via the `modules` list in `config.json` (`name`/`port`/`prefix` must match the corresponding modulesKIT `config.json` entry).
 - Every outgoing message is split to fit Discord's 2000-character limit before sending (`modules/helpers/message_chunking.py`), using markdown-aware boundaries (headers, code fences, lists) rather than a blind character slice — useful since responses can come from modules whose output length varies a lot (e.g. the `llm` module). A code block cut across two messages is closed at the end of the first and reopened, with its language tag, in the next.
 - A single shared `aiohttp.ClientSession` (`DiscordClient.http_session`) is used for every HTTP call to every module for the process's whole life, rather than opening a new one per request.

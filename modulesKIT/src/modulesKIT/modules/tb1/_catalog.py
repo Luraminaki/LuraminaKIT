@@ -6,7 +6,7 @@
 - `load_entries`: a `<name>: {fields}` data file as validated entries;
 - `AxisIndex`: names grouped by one attribute (rarity, type, category...);
 - `NameIndexedCatalog`: name lookup, plus `answer`, the query flow every catalog
-  command follows (usage hint / `random` / listing / entry card);
+  command follows (usage hint / `random` / entry card / listing);
 - `RarityCatalog`: a complete catalog of entries graded by rarity (characters and
   monsters are two instances of it).
 
@@ -294,7 +294,7 @@ class NameIndexedCatalog[EntryT: _Named](ABC):
         """Serve a catalog command's query.
 
         An entry name wins over a listing of the same name: `!tb1.item Species` is the
-        Species item's card, the Species category being reachable from `/help`.
+        Species item's card, so that category's listing is no longer shown.
 
         Args:
             query: Empty (usage hint), `random`, an entry name, or a listing name.
