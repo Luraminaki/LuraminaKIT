@@ -59,14 +59,16 @@ class ItemCatalog(NameIndexedCatalog[ItemEntry]):
         """Render the `!tb1.item` usage hint.
 
         Returns:
-            Markdown usage text listing the categories in use.
+            Markdown usage text listing the categories a query can reach: a category
+            named like an item (`Species`) is left out, the item's card winning.
         """
+        categories = self.category.usage(hidden=lambda label: self.find(label) is not None)
         return "\n".join(
             [
                 "**Terra Battle Items**",
                 "Specify a category or an item name:",
                 "- `!tb1.item <category>` -- lists that category, e.g. `!tb1.item Tickets` "
-                + f"(categories: {self.category.usage()})",
+                + f"(categories: {categories})",
                 "- `!tb1.item <name>` -- looks up an item's wiki page, "
                 + "e.g. `!tb1.item MetalTicket` (spaces optional)",
                 "- `!tb1.item random` -- looks up a random item",

@@ -114,14 +114,16 @@ def test_listings_stay_reachable_where_no_entry_shares_the_name(tb1_view: "TB1Vi
 
 
 def test_only_the_known_item_names_shadow_a_category(tb1_view: "TB1View") -> None:
-    """The listings an item name hides are known, and each is still in the usage hint."""
+    """The listings an item name hides are known, and the usage hint no longer offers them."""
     catalog = tb1_view.item_catalog
     shadowed = [label for label in catalog.category.labels if catalog.find(label) is not None]
 
     assert sorted(shadowed) == sorted(
         ["Species", "Weapons", "Attributes", "Z Class", "SS Class", "Recode DNA"]
     )
-    assert all(f"`{label}`" in catalog.render_usage() for label in shadowed)
+    usage = catalog.render_usage()
+    assert not [label for label in shadowed if f"`{label}`" in usage]
+    assert all(f"`{label}`" in usage for label in catalog.category.labels if label not in shadowed)
 
 
 @pytest.mark.parametrize("attribute", CATALOGS)

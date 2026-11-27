@@ -284,7 +284,10 @@ async def test_send_interaction_always_answers_and_chunks(
     assert len(interaction.response.messages) == 1
     content, _ = interaction.response.messages[0]
     assert content is not None
-    assert content == first if first is not None else len(content) <= 2000
+    if first is not None:
+        assert content == first
+    else:
+        assert len(content) <= 2000
     assert len(interaction.followup.sent) == followups
 
 
@@ -342,3 +345,46 @@ async def test_setup_hook_runs_its_three_slow_steps_concurrently(
 
     assert met == {"hardware": True, "owner": True, "modules": True}
     assert client.owner_id == OWNER_ID
+
+
+async def test_setup_hook_failure_stops_the_other_steps(
+    client: "DiscordClient", monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed owner lookup cancels module discovery instead of leaving it running."""
+    discovering = asyncio.Event()
+    cancelled: list[bool] = []
+
+    async def application_info() -> FakeAppInfo:
+        """Fail once discovery is under way (a Discord HTTP error, say).
+
+        Returns:
+            Never.
+
+        Raises:
+            RuntimeError: Always.
+        """
+        _ = await discovering.wait()
+        raise RuntimeError("owner lookup failed")
+
+    async def get_modules() -> None:
+        """Discover forever, recording whether it got cancelled."""
+        discovering.set()
+        try:
+            _ = await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.append(True)
+            raise
+
+    monkeypatch.setattr(host_metrics, "static_hardware_info", lambda: None)
+    monkeypatch.setattr(client, "application_info", application_info)
+    monkeypatch.setattr(client, "get_modules", get_modules)
+
+    try:
+        with pytest.raises(RuntimeError, match="owner lookup failed"):
+            async with asyncio.timeout(5 * STEP_WAIT_SECONDS):
+                await client.setup_hook()
+        await asyncio.sleep(0)  # let the cancellation reach `get_modules`
+    finally:
+        await client.close()
+
+    assert cancelled == [True]

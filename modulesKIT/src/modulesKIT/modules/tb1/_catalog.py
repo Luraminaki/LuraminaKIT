@@ -27,7 +27,7 @@ from pydantic import BaseModel
 
 if TYPE_CHECKING:
     import pathlib
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
 LAMBDA = "Λ"
 OMICRON = "Ο"  # Greek capital omicron (U+039F), not the Latin O
@@ -190,13 +190,18 @@ class AxisIndex:
         names = self.names(label)
         return render_grid(f"{label} ({len(names)})", names)
 
-    def usage(self) -> str:
+    def usage(self, hidden: "Callable[[str], bool] | None" = None) -> str:
         """List the values present, for a usage hint.
+
+        Args:
+            hidden: Tells which labels to leave out (e.g. ones a query can't reach).
 
         Returns:
             The labels, comma-separated and code-formatted.
         """
-        return ", ".join(f"`{label}`" for label in self.labels)
+        return ", ".join(
+            f"`{label}`" for label in self.labels if hidden is None or not hidden(label)
+        )
 
 
 class _Named(Protocol):

@@ -105,9 +105,12 @@ def test_search_without_match_names_the_query(tb1: "TestClient") -> None:
     )
 
 
-def test_recode_without_id_lists_every_pair(tb1: "TestClient", tb1_view: "TB1View") -> None:
-    """The bare command is the numbered list of every pair."""
-    text = ok_text(tb1, "recode")
+@pytest.mark.parametrize("query", ["", "   ", "\t"])
+def test_recode_without_id_lists_every_pair(
+    tb1: "TestClient", tb1_view: "TB1View", query: str
+) -> None:
+    """The bare command, or a blank ID, is the numbered list of every pair."""
+    text = ok_text(tb1, "recode", query=query)
 
     assert text.startswith("**TB1 Recode Pairs**")
     assert f"\n{len(tb1_view.recode_catalog.pairs)}: " in text
@@ -152,9 +155,9 @@ def test_recode_zeros_only_is_id_zero(tb1: "TestClient", tb1_view: "TB1View") ->
     )
 
 
-@pytest.mark.parametrize("query", ["-1", "abc", "1.5", "²"])
+@pytest.mark.parametrize("query", ["-1", "abc", "1.5", "²", "\u0660\u0665"])
 def test_recode_non_numeric_id_is_refused(tb1: "TestClient", query: str) -> None:
-    """Signs, decimals, letters and superscripts are not IDs."""
+    """Signs, decimals, letters, superscripts and non-ASCII digits (Arabic-Indic 05) are not IDs."""
     assert error_of(tb1, "recode", query=query).startswith(f"Expected a numeric ID, got {query!r}.")
 
 

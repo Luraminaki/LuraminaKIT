@@ -411,11 +411,12 @@ class TB1View(generic_api_views.GenericViews):
             A `StandardResponse` wrapping the rendered list or pair card, or an
             error if `query` was given but wasn't a valid pair ID.
         """
-        if not query:
-            return StandardResponse[str].ok(self.recode_catalog.render_list())
-
         digits = query.strip()
-        if not digits.isdecimal():
+        if not digits:
+            return StandardResponse[str].ok(self.recode_catalog.render_list())
+        # ASCII only: `isdecimal` also accepts other scripts' digits, whose zeros
+        # `lstrip("0")` below would not strip.
+        if not (digits.isascii() and digits.isdecimal()):
             return StandardResponse[str].fail(
                 f"Expected a numeric ID, got {query!r}. Use `!tb1.recode` to see the list."
             )

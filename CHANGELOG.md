@@ -16,7 +16,7 @@ independently, so each release heading lists the version of each one (their
   (`tests/test_complexity.py`), and modules of 500 lines at most.
 - Regression tests for every fix below, and wider coverage of the bot's events, `/help`,
   `/status`, settings, `run.py` and the tb1/llm modules: 127 -> 308 tests with the fixes,
-  568 with the convention tests (about 2.3 s); coverage 63% -> 88% (lines and branches).
+  582 with the convention tests (about 2.4 s); coverage 63% -> 88% (lines and branches).
   The tests use only loopback servers and never reach Discord.
 - Developer tooling: `httpx2` is declared in the `dev` dependency group. FastAPI's
   `TestClient`, which the module tests use, runs on it; it was only installed as a
@@ -45,16 +45,24 @@ independently, so each release heading lists the version of each one (their
 
 - modulesKIT: the six tb1 item cards named like an item category (Attributes, Recode DNA,
   SS Class, Species, Weapons, Z Class) can be looked up: `!tb1.item Species` now shows the
-  Species item. The six category listings of the same names are no longer shown
-  (each card was unreachable before; a listing only repeats item names).
+  Species item. The six category listings of the same names are no longer shown, and
+  the `!tb1.item` usage hint no longer offers them (each card was unreachable before; a
+  listing only repeats item names).
 - modulesKIT: `!tb1.recode` with a huge ID replies "No recode pair with ID ..." (the ID
-  cut to its first 12 digits) instead of failing with an internal server error.
+  cut to its first 12 digits) instead of failing with an internal server error; a blank
+  ID gives the list, and only ASCII digits are accepted as an ID.
+- modulesKIT: a `pact.json` whose Pact of Fellowship names a tier that is no base tier is
+  refused when the tb1 module starts, with the tiers named, instead of `KeyError`.
 - modulesKIT: `!tb1.search` with a blank query (only spaces or tabs) gets the usage hint.
 - modulesKIT: `!tb1.utils.roll` and `!tb1.utils.dq` errors read as sentences ("pulls must
   be between 1 and 100, got 0") instead of `ValueError('...')`; a roll whose base rarity
   has no unit left once Pact of Fellowship units are removed says so.
 - LuraminaKIT: a failed command no longer sends its attachments next to the error message;
   attachments only go with a successful reply.
+- LuraminaKIT: if a startup step fails (e.g. the owner lookup), the other steps are
+  cancelled instead of running on against a closed HTTP session.
+- LuraminaKIT: an empty `model name` in `/proc/cpuinfo` falls back to py-cpuinfo for
+  `/status` instead of leaving the CPU name out.
 
 ## 2026-11-25 — contractsKIT 0.2.0, modulesKIT 0.1.0, LuraminaKIT 0.2.0
 

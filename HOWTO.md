@@ -71,7 +71,7 @@ pytest                  # the test suite
 
 All four are expected to pass with no error and no warning. Use `basedpyright`, not `pyright`/`npx pyright`: it's stricter, and a clean `pyright` run doesn't mean a clean `basedpyright` one.
 
-Tests live in [`tests/`](tests), one folder per package (`tests/contractskit/`, `tests/moduleskit/`, `tests/luraminakit/`), plus `tests/test_models.py`, which checks that every pydantic model of the three packages is fully defined, and the convention tests listed under [Style](#style). The whole suite (568 tests) runs in about 2.3 s, uses only loopback servers and never reaches Discord. A bug fix comes with a test that fails without it.
+Tests live in [`tests/`](tests), one folder per package (`tests/contractskit/`, `tests/moduleskit/`, `tests/luraminakit/`), plus `tests/test_models.py`, which checks that every pydantic model of the three packages is fully defined, and the convention tests listed under [Style](#style). The whole suite (582 tests) runs in about 2.4 s, uses only loopback servers and never reaches Discord. A bug fix comes with a test that fails without it.
 
 The `dev` group also installs `pytest-asyncio` and `httpx2` (FastAPI's `TestClient`, used by the module tests, runs on it), plus `pylint`, `radon` (complexity) and `vulture` (dead code), configured in the same file, for deeper reviews.
 

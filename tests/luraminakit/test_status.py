@@ -1,15 +1,12 @@
 """`/status`: the CPU model probe and the embed built from host readings."""
 
-from typing import TYPE_CHECKING
+import pathlib
 
 import cpuinfo
 import pytest
 
 from LuraminaKIT.modules.helpers import host_metrics, status_embed
 from LuraminaKIT.modules.helpers.host_metrics import GpuMetrics, HardwareInfo, HostSnapshot
-
-if TYPE_CHECKING:
-    import pathlib
 
 CPUINFO = (
     "processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Ryzen 9 5950X 16-Core Processor\n"
@@ -53,22 +50,9 @@ def fake_py_cpuinfo(monkeypatch: pytest.MonkeyPatch, calls: list[str]) -> None:
     monkeypatch.setattr(cpuinfo, "get_cpu_info", get_cpu_info)
 
 
-def linux_brand() -> str | None:
-    """Run the private `/proc/cpuinfo` probe.
-
-    Returns:
-        Its answer.
-    """
-    return host_metrics._linux_cpu_brand()  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
-
-
-def cpu_brand() -> str | None:
-    """Run the private CPU model probe.
-
-    Returns:
-        Its answer.
-    """
-    return host_metrics._cpu_brand()  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access
+# The private probes under test, named once (aliases, not wrappers that only forward a call).
+linux_brand = host_metrics._linux_cpu_brand  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access  # the probe is private, tested directly
+cpu_brand = host_metrics._cpu_brand  # pyright: ignore[reportPrivateUsage]  # pylint: disable=protected-access  # the probe is private, tested directly
 
 
 def test_linux_brand_is_the_first_model_name(
@@ -80,12 +64,38 @@ def test_linux_brand_is_the_first_model_name(
     assert linux_brand() == "AMD Ryzen 9 5950X 16-Core Processor"
 
 
-@pytest.mark.parametrize("content", ["processor\t: 0\nHardware\t: BCM2835\n", "", None])
+@pytest.mark.parametrize(
+    "content", ["processor\t: 0\nHardware\t: BCM2835\n", "model name\t:\n", "", None]
+)
 def test_linux_brand_is_none_without_a_model_name(
     monkeypatch: pytest.MonkeyPatch, tmp_path: "pathlib.Path", content: str | None
 ) -> None:
-    """No `model name` line (ARM boards), an empty file or no file: `None`."""
+    """No `model name` line (ARM boards), an empty one, an empty file or no file: `None`."""
     fake_cpuinfo(monkeypatch, tmp_path, content)
+
+    assert linux_brand() is None
+
+
+def test_linux_brand_is_none_when_the_file_is_unreadable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: "pathlib.Path"
+) -> None:
+    """An unreadable `/proc/cpuinfo` (a sandbox) is `None`, py-cpuinfo then decides."""
+    fake_cpuinfo(monkeypatch, tmp_path, "model name\t: X\n")
+
+    def refuse(path: pathlib.Path, *_args: object, **_kwargs: object) -> str:
+        """Refuse to read, as a sandbox denying `/proc` does.
+
+        Args:
+            path: The file.
+            *_args: Ignored.
+            **_kwargs: Ignored.
+
+        Raises:
+            PermissionError: Always.
+        """
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(pathlib.Path, "read_text", refuse)
 
     assert linux_brand() is None
 

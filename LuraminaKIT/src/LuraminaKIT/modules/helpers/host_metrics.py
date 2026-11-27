@@ -86,8 +86,8 @@ def _linux_cpu_brand() -> str | None:
     """Read the CPU model from `/proc/cpuinfo` (Linux, x86): 0.3 ms instead of ~1 s.
 
     Returns:
-        The first `model name`, or `None` if there is no such file or line (other OSes,
-        most ARM boards).
+        The first non-empty `model name`, or `None` if there is no such file or line
+        (other OSes, most ARM boards).
     """
     if not _PROC_CPUINFO.is_file():
         return None
@@ -98,8 +98,9 @@ def _linux_cpu_brand() -> str | None:
         return None
     for line in text.splitlines():
         key, _, value = line.partition(":")
-        if key.strip() == "model name":
-            return value.strip()
+        brand = value.strip()
+        if key.strip() == "model name" and brand:
+            return brand
     return None
 
 

@@ -22,9 +22,9 @@ import json
 import logging
 import random
 from collections import Counter
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar, Self, cast
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 if TYPE_CHECKING:
     import pathlib
@@ -57,6 +57,23 @@ class PactPool(BaseModel):
     base_units: dict[str, list[str]]
     pact_of_fellowship: dict[str, list[str]]
     specials: dict[str, dict[str, list[str]]]
+
+    @model_validator(mode="after")
+    def _pof_tiers_are_base_tiers(self) -> Self:
+        """Refuse a PoF tier with no base pool, at load time rather than on a roll.
+
+        Returns:
+            The pool, unchanged.
+
+        Raises:
+            ValueError: A `Pact of Fellowship` tier is not one of the base tiers.
+        """
+        unknown = sorted(set(self.pact_of_fellowship) - set(self.base_units))
+        if unknown:
+            raise ValueError(
+                f"{POF_KEY} tiers {unknown} are not base tiers ({', '.join(BASE_TIERS)})"
+            )
+        return self
 
     @classmethod
     def from_file(cls, path: "pathlib.Path") -> "PactPool":

@@ -103,6 +103,12 @@ def test_empty_rarity_pool_is_a_clear_error(tmp_path: "pathlib.Path") -> None:
         _ = roller.roll(1, pof=False, base="B")
 
 
+def test_pof_tier_without_a_base_pool_is_refused_at_load(tmp_path: "pathlib.Path") -> None:
+    """A PoF tier that is no base tier (a typo) is a clear load error, not a `KeyError`."""
+    with pytest.raises(ValueError, match=r"Pact of Fellowship tiers \['X'\] are not base tiers"):
+        _ = make_roller(tmp_path, {"Z": 100}, z_units=["z1"], pof={"X": ["x1"]})
+
+
 def test_pof_units_are_never_pulled(tb1_view: "TB1View") -> None:
     """With PoF completed, none of its units comes out of the real pact."""
     roller = tb1_view.roller

@@ -267,12 +267,17 @@ class DiscordClient(discord.Client):
         host_metrics.prime_cpu_load()
         # The hardware probe (cached for `/status`) runs off the loop, alongside the two
         # network calls instead of before them: it can take ~1 s where py-cpuinfo is used.
-        _, app_info, _ = await asyncio.gather(
-            asyncio.to_thread(host_metrics.static_hardware_info),
-            self.application_info(),
-            self.get_modules(),
-        )
-        self.owner_id = app_info.owner.id
+        hardware = asyncio.ensure_future(asyncio.to_thread(host_metrics.static_hardware_info))
+        app_info = asyncio.ensure_future(self.application_info())
+        modules = asyncio.ensure_future(self.get_modules())
+        try:
+            _ = await asyncio.gather(hardware, app_info, modules)
+        finally:
+            # `gather` leaves the other steps running when one fails: stop them, or module
+            # discovery outlives the closed HTTP session and errors at shutdown.
+            for step in (hardware, app_info, modules):
+                _ = step.cancel()
+        self.owner_id = app_info.result().owner.id
         self.bg_task = self.loop.create_task(self.update_activity())
 
     @override
