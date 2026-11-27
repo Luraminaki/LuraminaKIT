@@ -10,13 +10,14 @@ independently, so each release heading lists the version of each one (their
 ### Added
 
 - Convention tests enforcing the code rules on every run: complete Google docstrings and
-  imports from the defining module (`tests/test_conventions.py`), no dead code
+  imports from the defining module, no string retyping a first-party module or logger name
+  (`tests/test_conventions.py`), no dead code
   (`tests/test_unused.py`), no duplicated logic or pure forwarders
   (`tests/test_duplication.py`), radon complexity grade B at most
   (`tests/test_complexity.py`), and modules of 500 lines at most.
 - Regression tests for every fix below, and wider coverage of the bot's events, `/help`,
   `/status`, settings, `run.py` and the tb1/llm modules: 127 -> 308 tests with the fixes,
-  582 with the convention tests (about 2.4 s); coverage 63% -> 88% (lines and branches).
+  672 with the convention tests (about 2.5 s); coverage 63% -> 88% (lines and branches).
   The tests use only loopback servers and never reach Discord.
 - Developer tooling: `httpx2` is declared in the `dev` dependency group. FastAPI's
   `TestClient`, which the module tests use, runs on it; it was only installed as a
