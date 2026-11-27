@@ -14,40 +14,36 @@ if TYPE_CHECKING:
     from modulesKIT.modules.helpers.generic_api_views import GenericViews
     from modulesKIT.modules.helpers.generic_config import AppConfig
 
-MODULES: list[tuple[str, "type[GenericViews]"]] = [
-    ("anyquotes", QuotesView),
-    ("tb1", TB1View),
-    ("llm", LlmView),
+# Module, its views, and some of its commands -> (aliases, bot-side timeout).
+MODULES: list[tuple[str, "type[GenericViews]", dict[str, tuple[list[str], float]]]] = [
+    ("anyquotes", QuotesView, {"quote": ([], 5.0)}),
+    (
+        "tb1",
+        TB1View,
+        {"tb1.utils.roll": (["tb1.r"], 5.0), "tb1.char": ([], 5.0), "tb1.search": ([], 5.0)},
+    ),
+    # The shipped 60 s completion timeout, plus the bot's margin.
+    ("llm", LlmView, {"llm.chat": ([], 65.0)}),
 ]
 
 
-@pytest.fixture(scope="module", name="tb1")
-def fixture_tb1(app_config: "AppConfig") -> TestClient:
-    """Serve the tb1 module.
-
-    Args:
-        app_config: The shipped configuration.
-
-    Returns:
-        A client of the tb1 app.
-    """
-    return TestClient(
-        generic_create_app(app_config, TB1View(module_name="tb1", modules_config=app_config))
-    )
-
-
-@pytest.mark.parametrize(("name", "view_class"), MODULES)
+@pytest.mark.parametrize(("name", "view_class", "expected"), MODULES)
 def test_module_builds_and_advertises_its_routes(
-    app_config: "AppConfig", name: str, view_class: "type[GenericViews]"
+    app_config: "AppConfig",
+    name: str,
+    view_class: "type[GenericViews]",
+    expected: dict[str, tuple[list[str], float]],
 ) -> None:
-    """Each module starts from the shipped config and lists its routes at `/url-list`."""
+    """Each module starts from the shipped config and lists its commands at `/url-list`."""
     app = generic_create_app(app_config, view_class(module_name=name, modules_config=app_config))
     _ = app.openapi()  # resolves every route annotation, as FastAPI does at runtime
 
     response = TestClient(app).get(f"/api/{name}/url-list")
 
     assert response.status_code == 200
-    assert response.json()["data"]["routes"]
+    routes = {route["name"]: route for route in response.json()["data"]["routes"]}
+    for command, (aliases, timeout) in expected.items():
+        assert (routes[command]["aliases"], routes[command]["timeout"]) == (aliases, timeout)
 
 
 def test_llm_session_is_closed_on_shutdown(app_config: "AppConfig") -> None:
@@ -76,7 +72,12 @@ def test_two_filters_still_combine(tb1: TestClient) -> None:
     bogus = tb1.get("/api/tb1/buddies", params={"query": "Z", "filter2": "Nonsense"}).json()
 
     assert listing["status"] == "SUCCESS"
-    assert bogus["status"] != "SUCCESS"
+    assert listing["data"].startswith("**Z + Staff (")
+    assert bogus == {
+        "status": "ERROR",
+        "data": None,
+        "error": "Unknown companion, rarity, type, or Omicron tier: ['Nonsense']",
+    }
 
 
 def test_event_card_embeds_the_banner_not_the_wiki_preview(tb1: TestClient) -> None:
@@ -97,7 +98,7 @@ def test_event_card_embeds_the_banner_not_the_wiki_preview(tb1: TestClient) -> N
     ],
 )
 def test_invalid_requests_get_a_readable_error(
-    tb1: TestClient, route: str, params: dict[str, object], error: str
+    tb1: TestClient, route: str, params: dict[str, str | int], error: str
 ) -> None:
     """Bad input is checked up front and answered in plain words (not an exception repr)."""
     response = tb1.get(f"/api/tb1/{route}", params=params).json()
