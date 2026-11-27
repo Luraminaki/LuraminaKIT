@@ -10,7 +10,7 @@ from discord import app_commands
 
 from LuraminaKIT.modules.clients import discord_client
 from LuraminaKIT.modules.clients.discord_client import HELP_PATH_DESCRIPTION
-from LuraminaKIT.modules.helpers import host_metrics
+from LuraminaKIT.modules.helpers import command_discovery, host_metrics
 from LuraminaKIT.modules.helpers.command_dispatch import CommandReply
 from tests.luraminakit.fakes import (
     FakeChannel,
@@ -25,7 +25,8 @@ if TYPE_CHECKING:
     from LuraminaKIT.modules.clients.discord_client import DiscordClient
     from LuraminaKIT.modules.helpers.command_discovery import CommandEntry
 
-DISCOVERY_LOGGER = "LuraminaKIT.modules.helpers.command_discovery"
+#: Where `log_message` logs, taken from the module so a rename can't make caplog listen to nothing.
+DISCOVERY_LOGGER = command_discovery.logger.name
 OWNER_ID = 5
 # How long a startup step waits for the others before giving up (a sequential
 # `setup_hook` makes the first step time out instead of hanging the test).
